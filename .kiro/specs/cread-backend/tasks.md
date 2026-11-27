@@ -112,7 +112,7 @@ Notes for every task:
 - [x] 6. Checkpoint - Foundation, RPC and contract harness
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 7. Catalogue and the Ingest_Tool
+- [x] 7. Catalogue and the Ingest_Tool
   - [x] 7.1 Implement the CatalogueRepo service
     - All eight methods with the orders and Content_Variants of the Reference_Implementation; covers as `url` refs; spines through `makeSpine` with spine `url` refs or Cover_Strips; `bundled` and the current Book_Version URL
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
@@ -133,11 +133,11 @@ Notes for every task:
     - `ingest --all`: the 64 books with META, drawers, featured shelves and first-book options, the 10 bundled texts and the 27 photographed covers
     - _Requirements: 10.6, 9.5_
 
-  - [ ]* 7.6 Write property test for ingest
+  - [x]* 7.6 Write property test for ingest
     - **Property 14: Ingest is atomic and idempotent**
     - **Validates: Requirements 10.4, 10.5**
 
-  - [ ]* 7.7 Write property test for positions across Book_Versions
+  - [x]* 7.7 Write property test for positions across Book_Versions
     - **Property 15: Positions survive re-ingest**
     - **Validates: Requirements 11.4**
 
