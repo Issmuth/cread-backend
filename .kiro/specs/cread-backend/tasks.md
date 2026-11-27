@@ -91,7 +91,7 @@ Notes for every task:
     - The AuthRepo table of design component 6, sign-in rate limits, email change through confirmation, `onboardingDone` and Reader_Time_Zone on the profile, the reader-name check of UI Requirement 22
     - _Requirements: 6.4, 6.6, 6.7, 7.2_
 
-  - [ ]* 4.3 Write auth flow tests
+  - [x]* 4.3 Write auth flow tests
     - Sign-up, log-in, wrong password limits, links (expiry, single use, same answer for unknown emails), email change, session revocation
     - _Requirements: 6.1, 6.3, 6.4, 6.5, 6.6_
 
