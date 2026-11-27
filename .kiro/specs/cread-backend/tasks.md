@@ -121,7 +121,7 @@ Notes for every task:
     - Read a local Gutenberg file; build paragraphs, headings and Canonical_Pages with the Shared_Core Text_Pipeline and pagination; refuse a book that fails the checks
     - _Requirements: 10.1, 10.2, 11.2_
 
-  - [ ] 7.3 Port the art step of the Ingest_Tool
+  - [x] 7.3 Port the art step of the Ingest_Tool
     - Port the crop boxes, trim, Cover_Strip window search, ink choice and label rule of `cread/scripts/build-spines.py` to Node with `sharp`, keeping every constant; check the output strips against the app's `coverStrips.ts` within rounding
     - _Requirements: 10.3_
 
