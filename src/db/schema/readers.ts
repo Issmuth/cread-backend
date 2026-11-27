@@ -1,0 +1,48 @@
+/** Readers and blocks (Requirements 6.7, 8.2, 20.3). The Auth_Service's own tables come with task 4.1. */
+import type { FaceChoice, ReaderAvatar } from '@core/domain';
+import { sql } from 'drizzle-orm';
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex } from 'drizzle-orm/pg-core';
+
+import { id, instant, isoDate } from './columns';
+
+export const readers = pgTable(
+  'readers',
+  {
+    id: id('id').primaryKey(),
+    /** The Auth_Service user this reader belongs to; null for the Demo_Seed's sample readers. */
+    userId: text('user_id').unique(),
+    name: text('name').notNull(),
+    /** Lower-cased name for the Name_Check and search (UI Requirement 22). */
+    nameLower: text('name_lower').notNull(),
+    readerNo: integer('reader_no').notNull().unique(),
+    memberSince: isoDate('member_since').notNull(),
+    admitted: isoDate('admitted').notNull(),
+    face: jsonb('face').$type<FaceChoice>().notNull(),
+    /** How Other_Readers see this reader (a photo Upload key or a letter). */
+    avatar: jsonb('avatar').$type<ReaderAvatar>().notNull(),
+    timeZone: text('time_zone').notNull(),
+    onboardingDone: boolean('onboarding_done').notNull().default(false),
+    createdAt: instant('created_at').notNull(),
+    /** Set when deletion is requested; the reader leaves every list at once (Requirement 7.4). */
+    deletedAt: instant('deleted_at'),
+  },
+  (t) => [
+    uniqueIndex('readers_name_lower').on(t.nameLower),
+    index('readers_name_trgm').using('gin', sql`${t.nameLower} gin_trgm_ops`),
+    index('readers_time_zone').on(t.timeZone),
+  ],
+);
+
+export const blocks = pgTable(
+  'blocks',
+  {
+    blocker: id('blocker')
+      .notNull()
+      .references(() => readers.id, { onDelete: 'cascade' }),
+    blocked: id('blocked')
+      .notNull()
+      .references(() => readers.id, { onDelete: 'cascade' }),
+    at: instant('at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.blocker, t.blocked] }), index('blocks_blocked').on(t.blocked)],
+);

@@ -38,7 +38,7 @@ Notes for every task:
     - _Requirements: 1.4, 2.4, 32.2, 33.2, 34.1, 34.2_
 
 - [ ] 2. Database and test harness
-  - [ ] 2.1 Define the Drizzle schema
+  - [x] 2.1 Define the Drizzle schema
     - One schema file per area of the design's data model table, with the listed keys and indexes and `pg_trgm` for catalogue search
     - _Requirements: 32.3, 9.4_
 
