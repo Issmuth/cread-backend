@@ -65,19 +65,19 @@ Notes for every task:
     - A Database connection pool sized from `DATABASE_POOL_SIZE`, and a shared page-cursor helper for growing lists
     - _Requirements: 4.2, 4.4, 4.5, 4.6, 4.7, 5.1, 5.2, 5.3, 8.2, 32.4_
 
-  - [ ]* 3.3 Write property test for the route table
+  - [x]* 3.3 Write property test for the route table
     - **Property 1: The route table is the contract**
     - **Validates: Requirements 4.1**
 
-  - [ ]* 3.4 Write property test for serialisation
+  - [x]* 3.4 Write property test for serialisation
     - **Property 2: Values survive the wire**
     - **Validates: Requirements 4.2, 4.4**
 
-  - [ ]* 3.5 Write property test for error mapping
+  - [x]* 3.5 Write property test for error mapping
     - **Property 3: Error codes round trip**
     - **Validates: Requirements 5.1, 5.2**
 
-  - [ ]* 3.6 Write property test for the Rate_Limiter
+  - [x]* 3.6 Write property test for the Rate_Limiter
     - **Property 16: Rate limits hold in every window**
     - **Validates: Requirements 5.3, 6.6, 31.2**
 
