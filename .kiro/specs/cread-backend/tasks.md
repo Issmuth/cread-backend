@@ -117,7 +117,7 @@ Notes for every task:
     - All eight methods with the orders and Content_Variants of the Reference_Implementation; covers as `url` refs; spines through `makeSpine` with spine `url` refs or Cover_Strips; `bundled` and the current Book_Version URL
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
 
-  - [ ] 7.2 Port the text step of the Ingest_Tool
+  - [x] 7.2 Port the text step of the Ingest_Tool
     - Read a local Gutenberg file; build paragraphs, headings and Canonical_Pages with the Shared_Core Text_Pipeline and pagination; refuse a book that fails the checks
     - _Requirements: 10.1, 10.2, 11.2_
 
