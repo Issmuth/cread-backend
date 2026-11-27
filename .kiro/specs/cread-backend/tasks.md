@@ -56,7 +56,7 @@ Notes for every task:
     - _Requirements: 32.3_
 
 - [ ] 3. RPC layer
-  - [ ] 3.1 Build the route table and argument schemas
+  - [x] 3.1 Build the route table and argument schemas
     - Generate one route per `REPO_METHODS` entry; write one argument schema per method; add a type test that each schema's inferred type equals the method's parameters
     - _Requirements: 4.1, 4.3_
 
