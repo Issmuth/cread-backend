@@ -18,6 +18,8 @@ const CORE = 'abc1234def';
 const TOKEN = 'good-token';
 
 let test: TestDb;
+// one in-memory Redis per file: each mock instance adds listeners to a shared emitter
+const redis = testRedis();
 beforeAll(async () => {
   test = await openTestDb();
 });
@@ -26,6 +28,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await truncateAll(test);
+  await redis.flushall();
   await test.db.insert(readers).values({
     id: 'r-1',
     name: 'Corvid',
@@ -57,7 +60,7 @@ function harness(services: ServiceRegistry, overrides: Partial<DispatchDeps> = {
     clock: pinnedClock(DEMO_NOW),
     log: createLogger({ LOG_LEVEL: 'error', ROLE: 'api', ENVIRONMENT: 'development' }, { write: (line: string) => logged.push(line) }),
     authenticate: async (token) => (token === TOKEN ? { reader: 'r-1', timeZone: 'Africa/Addis_Ababa' } : null),
-    limiter: redisRateLimiter(testRedis()),
+    limiter: redisRateLimiter(redis),
     services,
     events: { publish: async (to, areas) => void published.push({ readers: to, areas }) },
     jobs: { enqueue: async (job) => void enqueued.push(job) },
@@ -208,7 +211,7 @@ describe('RPC dispatcher (Requirements 4, 5)', () => {
 
 describe('Rate_Limiter (Requirement 5.3)', () => {
   it('allows the limit in a window, then refuses with the time until the oldest hit leaves it', async () => {
-    const limiter = redisRateLimiter(testRedis());
+    const limiter = redisRateLimiter(redis);
     const rule = { limit: 3, windowMs: 10_000 };
     const decisions = [];
     for (const t of [0, 1_000, 2_000, 3_000]) decisions.push(await limiter.hit('k', rule, DEMO_NOW + t));
