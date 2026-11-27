@@ -84,7 +84,7 @@ Notes for every task:
 - [ ] 4. Authentication
   - [ ] 4.1 Mount Better Auth
     - Drizzle adapter, bearer tokens for mobile, email and password (8+ characters), Google and Apple ID-token sign-in, magic links, email verification, 60-day renewing sessions
-    - An email sender behind one interface, with the provider chosen in Open question 4 and a stub for tests
+    - An `EmailSender` interface with a Resend implementation (its Node SDK, `RESEND_API_KEY`, a custom sending domain with SPF and DKIM) and a recording stub for tests
     - _Requirements: 6.1, 6.2, 6.3, 6.5_
 
   - [ ] 4.2 Implement the AuthRepo and ProfileRepo services
@@ -354,7 +354,7 @@ Notes for every task:
 - Tasks marked with `*` are optional and can be skipped for a faster MVP.
 - Each task references specific requirements for traceability.
 - Property tests validate the 18 correctness properties in the design, each in its own test file with at least 100 runs.
-- Open questions 1 to 6 of the requirements block tasks 14.1 (WebSocket or SSE), 10.6 (dictionary and places), 4.1 (email), 16.6 (empty states) and 4.1 and 15.3 (developer credentials). Settle each before its task starts.
+- Open questions 2, 3, 5 and 6 of the requirements block tasks 10.6 (dictionary and places), 16.6 (empty states) and 4.1 and 15.3 (developer credentials); settle each before its task starts. Question 4 is settled (Resend). Question 1 is settled as WebSocket with the SSE fallback, so task 14.1 builds both.
 - Task 7.5 needs the Gutenberg sources in `vendor/cread/scripts/books-src/` and the photographs in `../book covers/`.
 - Tasks 5.1, 5.2 and 16.x are committed in the app repository with its conventions; the submodule pin in this repository moves forward after each.
 

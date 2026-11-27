@@ -13,6 +13,7 @@ This feature builds the backend the Cread_App was designed for. The app already 
 | Database | PostgreSQL 16 (the Host's add-on) through Drizzle ORM and `drizzle-kit` migrations | Typed queries and SQL migrations in git; a plain `pg_dump` moves it to any host |
 | Queue and cache | Redis (the Host's add-on), BullMQ, a Redis rate limiter, Redis pub/sub | Jobs, limits and live fan-out survive restarts and work across instances |
 | Auth | Better Auth with its Drizzle adapter, email and password, Google, Apple, magic link | Accounts and sessions live in our Database; the app keeps a bearer Session_Token |
+| Email | Resend through its Node SDK, behind an `EmailSender` interface | Sign-in links, password resets, email confirmations and export notices; a later provider (Ferry Send) is one adapter |
 | Objects | Cloudflare R2 (S3 API), public `books` bucket behind the CDN, private `uploads` bucket | No egress fees for book downloads; pre-signed uploads keep pictures off the API |
 | Push | Expo push service through `expo-server-sdk` | One service for iOS and Android, matching the app's Expo stack |
 | Tests | Vitest, fast-check, PGlite (in-process PostgreSQL), an in-memory Redis substitute | Fast, network-free tests on Windows without Docker |
@@ -148,7 +149,7 @@ cread-backend/
 
 ### 1. Configuration (`src/config/`)
 
-One schema validates the environment at start-up (Requirement 3). It exports a frozen, typed `Config`. Variables: `ROLE`, `ENVIRONMENT`, `PORT`, `PUBLIC_BASE_URL`, `DATABASE_URL`, `DATABASE_POOL_SIZE`, `REDIS_URL`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BOOKS_BUCKET`, `R2_UPLOADS_BUCKET`, `CDN_BASE_URL`, `CDN_SIGNING_KEY`, `AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `EMAIL_API_KEY`, `EMAIL_FROM`, `EXPO_ACCESS_TOKEN`, `ALLOWED_CORE_COMMITS`, `ERROR_TRACKING_DSN` (optional), `LOG_LEVEL`.
+One schema validates the environment at start-up (Requirement 3). It exports a frozen, typed `Config`. Variables: `ROLE`, `ENVIRONMENT`, `PORT`, `PUBLIC_BASE_URL`, `DATABASE_URL`, `DATABASE_POOL_SIZE`, `REDIS_URL`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BOOKS_BUCKET`, `R2_UPLOADS_BUCKET`, `CDN_BASE_URL`, `CDN_SIGNING_KEY`, `AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `EXPO_ACCESS_TOKEN`, `ALLOWED_CORE_COMMITS`, `ERROR_TRACKING_DSN` (optional), `LOG_LEVEL`.
 
 ### 2. Shared_Core bridge (`src/shared/`)
 

@@ -16,7 +16,9 @@ This feature builds the real backend in `cread-backend/`: an HTTP service and a 
 
 ### Scope decisions recorded from the user
 
-- Stack (approved 27 Nov 2026): Node.js 22 with TypeScript and the Hono web framework; PostgreSQL 16 through the Drizzle ORM; Redis for the Job_Queue (BullMQ), rate limits and Live_Channel fan-out; Better Auth for accounts and sessions; Cloudflare R2 with its CDN for book texts, covers, spines and uploads; Expo's push service for notifications.
+- Stack (approved 27 Nov 2026): Node.js 22 with TypeScript and the Hono web framework; PostgreSQL 16 through the Drizzle ORM; Redis for the Job_Queue (BullMQ), rate limits and Live_Channel fan-out; Better Auth for accounts and sessions; Cloudflare R2 with its CDN for book texts, covers, spines and uploads; Expo's push service for notifications; Resend for transactional email (chosen 27 Nov 2026).
+- Live updates: built over WebSocket, assuming the Host supports it (decided 27 Nov 2026); the server-sent-events fallback of Requirement 28 stays, so a Host without WebSocket, or a move to a fallback Host, needs no client change.
+- Email: Resend sends sign-in links, password resets, email confirmations and export notices behind one sender interface. Ferry Send (`ferry.et`), an Ethiopian service still being built, is the intended later replacement once it launches with published limits and its terms allow app-generated mail.
 - Host: EthioDeploy (`ethiodeploy.com`) first, as one web service (the Cread_API) and one background worker (the Worker) built from one Dockerfile, with its managed PostgreSQL and Redis add-ons. Railway, Render, Fly.io, DigitalOcean App Platform or a Coolify server are the fallbacks, so nothing may depend on a host-specific feature.
 - Contract: the backend serves the app's Repository_Contract unchanged. Where a rule is not written in the `cread-ui-port` requirements, the Mock_Backend in `cread/src/data/mock/` is the Reference_Implementation, and the Contract_Suite run against both decides parity.
 - Shared code: the domain types and pure engines of the app (`cread/src/domain/`, `cread/src/engines/`) are imported by the backend from the pinned submodule rather than copied or rewritten.
@@ -37,10 +39,10 @@ This feature builds the real backend in `cread-backend/`: an HTTP service and a 
 
 ### Open questions (to settle before the tasks that depend on them)
 
-1. Does the Host support WebSocket connections, and in which region are its servers? (Requirement 28 falls back to server-sent events if not.)
+1. In which region are the Host's servers, and does it in fact support WebSocket connections? (Built over WebSocket by decision; Requirement 28 falls back to server-sent events if not.)
 2. Which dictionary dataset, under which licence, backs the WordRepo? (Requirement 18.)
 3. Which place-search provider backs the PlaceRepo, under which usage policy? (Requirement 23.)
-4. Which transactional email provider sends sign-in links, password resets and export notices? (Requirement 6.)
+4. Settled 27 Nov 2026: Resend, with a custom sending domain carrying SPF and DKIM records. Its free tier (about 3,000 emails a month, 100 a day) is to be confirmed on Resend's pricing page before launch. (Requirement 6.)
 5. Who designs the empty states the app needs once accounts start empty? (Requirement 36.)
 6. Google and Apple developer credentials for sign-in, and the App Store and Play Store accounts for push.
 
