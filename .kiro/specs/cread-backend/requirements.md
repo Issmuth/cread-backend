@@ -57,7 +57,7 @@ This feature builds the real backend in `cread-backend/`: an HTTP service and a 
 - **Redis**: the Redis instance of the Host, used by the Job_Queue, the Rate_Limiter and the Live_Channel fan-out. It holds no data that cannot be rebuilt.
 - **Object_Store**: Cloudflare R2. The `books` bucket is public through the CDN; the `uploads` bucket is private.
 - **CDN**: Cloudflare's network in front of the public bucket.
-- **Shared_Core**: the domain types (`cread/src/domain/`) and pure engines (`cread/src/engines/`) of the Cread_App, compiled into the backend from `vendor/cread/`.
+- **Shared_Core**: the domain types (`cread/src/domain/`), pure engines (`cread/src/engines/`) and repository contract (`cread/src/data/repositories/`, its interfaces, errors and method table) of the Cread_App, compiled into the backend from `vendor/cread/`.
 - **Repository_Contract**: the 22 repository interfaces of the Cread_App (`cread/src/data/repositories/`), their method list (`REPO_METHODS`) and the typed error codes `unavailable`, `not_found`, `conflict`, `limit_reached` and `invalid_input`.
 - **Reference_Implementation**: the Mock_Backend of the Cread_App (`cread/src/data/mock/`), whose behaviour the Cread_API reproduces where the `cread-ui-port` requirements are silent.
 - **Contract_Suite**: the app's reusable contract tests (`describeRepoContract` and `REPO_CONTRACT_CASES`), run against both the Reference_Implementation and the Cread_API.
@@ -111,8 +111,8 @@ This feature builds the real backend in `cread-backend/`: an HTTP service and a 
 #### Acceptance Criteria
 
 1. THE repository SHALL include `cread/` as the git submodule `vendor/cread/`, pinned to one commit.
-2. THE backend SHALL import the Shared_Core only from `vendor/cread/src/domain/` and `vendor/cread/src/engines/`, through one alias, and SHALL import no other file of the Cread_App.
-3. IF a Shared_Core module imports React, React Native, Expo, a DOM API or an app module outside `src/domain/` and `src/engines/` (other than type-only imports the backend does not reach), THEN THE build SHALL fail with the module named.
+2. THE backend SHALL import the Shared_Core only from `vendor/cread/src/domain/`, `vendor/cread/src/engines/` and the non-test modules of `vendor/cread/src/data/repositories/`, through one alias, and SHALL import no other file of the Cread_App outside its tests.
+3. IF a Shared_Core module imports React, React Native, Expo, a DOM API or an app module outside `src/domain/`, `src/engines/` and `src/data/repositories/` (other than type-only imports), THEN THE build SHALL fail with the module named.
 4. THE Cread_API SHALL report the pinned Shared_Core commit in `GET /version`, and THE Client_Adapter SHALL send its own Shared_Core commit in the `X-Cread-Core` header of every call.
 5. WHEN the pinned commit changes, THE Contract_Suite SHALL pass before the change is merged.
 

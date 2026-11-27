@@ -153,7 +153,7 @@ One schema validates the environment at start-up (Requirement 3). It exports a f
 
 ### 2. Shared_Core bridge (`src/shared/`)
 
-`tsconfig.json` maps `@core/domain` to `vendor/cread/src/domain` and `@core/engines/*` to `vendor/cread/src/engines/*`. The app's own `@/` alias inside those files is mapped to `vendor/cread/src/` for the compiler and the bundler. A boundary check walks the import graph of every Shared_Core module the backend reaches and fails the build on any import of `react`, `react-native`, `expo*`, DOM globals or app folders other than `domain/` and `engines/` (Requirement 2.3). `GET /version` returns the submodule commit.
+`tsconfig.json` maps `@core/*` to `vendor/cread/src/*`, and the app's own `@/` alias inside the vendored files to `vendor/cread/src/` for the compiler, the bundler and Vitest. Backend code imports the Shared_Core only from `@core/domain`, `@core/engines/*` and `@core/data/repositories*` (a lint rule). A boundary test walks the import graph of every Shared_Core module and fails on any runtime import of `react`, `react-native`, `expo*` or app folders other than `domain/`, `engines/` and `data/repositories/`; DOM globals fail the type check, since the backend compiles without the DOM library (Requirement 2.3). `GET /version` returns the submodule commit.
 
 ### 3. RPC layer (`src/rpc/`)
 

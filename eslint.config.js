@@ -19,6 +19,21 @@ export default defineConfig(
         'error',
         { selector: 'ExportDefaultDeclaration', message: 'Use named exports; default exports are for entry points and tool configs only.' },
       ],
+      // The Shared_Core is reached only through `@core/domain`, `@core/engines/*` and the repository
+      // contract (Requirement 2.2); `@/` is the app's alias for its own files, never for backend code.
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^@core/(?!domain(/|$)|engines/|data/repositories(/|$))',
+              message: 'Import the Shared_Core only from @core/domain, @core/engines/* or @core/data/repositories.',
+            },
+            { regex: '^@/', message: '`@/` is the app alias inside vendor/cread; backend code uses @core/* or relative paths.' },
+            { regex: '(^|/)vendor/', message: 'Reach the Shared_Core through the @core alias, not a path into vendor/.' },
+          ],
+        },
+      ],
     },
   },
   { files: DEFAULT_EXPORT_OK, rules: { 'no-restricted-syntax': 'off' } },

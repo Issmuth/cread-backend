@@ -16,7 +16,13 @@
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    // `@core/*` is how backend code reaches the Shared_Core; `@/*` is the app's own alias, used
+    // inside the vendored files themselves (Requirement 2.2, design component 2).
+    "paths": {
+      "@core/*": ["./vendor/cread/src/*"],
+      "@/*": ["./vendor/cread/src/*"]
+    }
   },
   "include": ["src", "tools", "test", "*.config.ts"],
   "exclude": ["node_modules", "dist", "vendor"]

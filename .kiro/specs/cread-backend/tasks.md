@@ -20,7 +20,7 @@ Notes for every task:
     - Make `typecheck`, `lint` and `test` the pre-commit gate
     - _Requirements: 1.1, 1.2, 1.3, 1.5, 38.5_
 
-  - [ ] 1.2 Add the Shared_Core bridge
+  - [x] 1.2 Add the Shared_Core bridge
     - Add `cread/` as the submodule `vendor/cread/` pinned to the commit the app's `main` points at
     - Map `@core/domain`, `@core/engines/*` and the app's `@/` alias inside them; build the import-boundary check that fails on React, React Native, Expo, DOM or other app folders
     - Import `REPO_METHODS` and the `Repositories` types; a smoke test compiles one engine call (`computeStreak`)
