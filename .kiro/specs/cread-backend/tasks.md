@@ -129,7 +129,7 @@ Notes for every task:
     - Content-hashed keys in the public bucket with immutable caching; switch the Catalogue row and `book_versions` in one transaction; skip unchanged books
     - _Requirements: 10.4, 10.5, 11.1, 32.5_
 
-  - [ ] 7.5 Import the app's catalogue
+  - [x] 7.5 Import the app's catalogue
     - `ingest --all`: the 64 books with META, drawers, featured shelves and first-book options, the 10 bundled texts and the 27 photographed covers
     - _Requirements: 10.6, 9.5_
 
