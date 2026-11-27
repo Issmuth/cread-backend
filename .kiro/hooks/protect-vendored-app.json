@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "protect-vendored-app",
+      "trigger": "PreToolUse",
+      "description": "Ask for confirmation before any agent edit, move, rename or delete inside vendor/ (the pinned app submodule, read-only from this repository)",
+      "matcher": "(write|replace|pwsh|shell|bash|relocate|rename|delete|edit)",
+      "action": {
+        "type": "command",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\Users\\ismae\\Desktop\\Projects\\cread\\cread-backend\\.kiro\\hooks\\scripts\\protect-vendored-app.ps1\"",
+        "timeout": 15
+      }
+    }
+  ]
+}

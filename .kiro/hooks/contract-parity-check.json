@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "contract-parity-check",
+      "description": "Review a saved service, rule or RPC file against the app's contract and the Reference_Implementation",
+      "trigger": "PostFileSave",
+      "matcher": "^src/(services|rules|rpc)/.*\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "Check this file against the contract in vendor/cread: (1) every method keeps the exact signature of the Repositories interface and returns Shared_Core domain types, (2) every refused rule rejects with the same RepoError code the Mock_Backend in vendor/cread/src/data/mock uses, (3) rules call the Shared_Core engines rather than reimplementing them, (4) time comes from the injected clock and local days from the reader's time zone, never Date.now(), (5) writes run in the call's transaction and Invalidation_Events and jobs are released only after commit, and (6) every read checks access (blocks, audiences, shelf visibility)."
+      },
+      "enabled": true
+    }
+  ]
+}
