@@ -8,7 +8,12 @@ import { Redis } from 'ioredis';
 import pg from 'pg';
 
 import { createApp } from './api/app';
+import { redisRateLimiter } from './api/rateLimit';
+import { createDb } from './db/client';
 import { migrateUnderLock } from './db/migrate';
+import { mountRpc } from './rpc/dispatch';
+import { systemClock } from './services/clock';
+import { SERVICES } from './services/registry';
 import type { Config } from './config/config';
 import type { Logger } from './config/logger';
 import { onShutdown } from './lifecycle';
@@ -28,6 +33,19 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
   const app = createApp({
     probes: { database: () => pool.query('select 1'), redis: () => redis.ping() },
     version: VERSION,
+  });
+  mountRpc(app, {
+    db: createDb(pool),
+    clock: systemClock,
+    log,
+    // replaced by the Auth_Service in task 4.1: until then no session is valid
+    authenticate: async () => null,
+    limiter: redisRateLimiter(redis),
+    services: SERVICES,
+    // the Live_Channel (task 14) and the Job_Queue (task 15) replace these
+    events: { publish: async (readers, areas) => log.debug({ readers, areas }, 'invalidation (no live channel yet)') },
+    jobs: { enqueue: async (job) => log.debug({ job: job.name }, 'job (no queue yet)') },
+    allowedCores: config.ALLOWED_CORE_COMMITS,
   });
 
   const server = serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, (info) =>

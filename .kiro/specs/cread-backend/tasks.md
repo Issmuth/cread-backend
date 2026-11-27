@@ -60,7 +60,7 @@ Notes for every task:
     - Generate one route per `REPO_METHODS` entry; write one argument schema per method; add a type test that each schema's inferred type equals the method's parameters
     - _Requirements: 4.1, 4.3_
 
-  - [ ] 3.2 Write the dispatcher and middleware
+  - [x] 3.2 Write the dispatcher and middleware
     - Request id, core-version check (`426`), session check (`401`, public methods excepted), `X-Time-Zone` capture, Rate_Limiter (`429` with `Retry-After`), transaction per call with retry on serialisation failure, events and jobs released after commit, error mapping to the five codes
     - A Database connection pool sized from `DATABASE_POOL_SIZE`, and a shared page-cursor helper for growing lists
     - _Requirements: 4.2, 4.4, 4.5, 4.6, 4.7, 5.1, 5.2, 5.3, 8.2, 32.4_
