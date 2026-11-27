@@ -75,6 +75,7 @@ describe('test harness (Requirement 38.1)', () => {
     expect(ctx.recorded).toEqual({
       events: [{ readers: ['r-2'], areas: ['chat'] }],
       jobs: [{ name: 'push-send', data: { to: 'r-2' }, key: 'k' }],
+      headers: new Map(),
     });
   });
 

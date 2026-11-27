@@ -20,7 +20,7 @@ import type { Logger } from '../config/logger';
 import type { Db, Tx } from '../db/client';
 import { readers } from '../db/schema';
 import type { ServerClock } from '../services/clock';
-import type { JobRequest, QueryArea, ServiceContext, ServiceFactory } from '../services/context';
+import type { JobRequest, OutsideTransaction, PlainContext, QueryArea, ServiceContext, ServiceFactory } from '../services/context';
 import { errorBody, isRepoError, isRetryableConflict, STATUS_OF } from './errors';
 import { findRoute } from './routeTable';
 
@@ -43,7 +43,7 @@ export interface JobQueue {
   enqueue(job: JobRequest): Promise<void>;
 }
 
-export type ServiceRegistry = { readonly [K in RepoName]?: ServiceFactory<K> };
+export type ServiceRegistry = { readonly [K in RepoName]?: ServiceFactory<K> | OutsideTransaction<K> };
 
 export interface DispatchDeps {
   readonly db: Db;
@@ -146,36 +146,54 @@ async function dispatch(c: Context, deps: DispatchDeps): Promise<Response> {
     throw new Refusal(400, errorBody('invalid_input', issue?.message ?? 'Invalid arguments', ['args', ...(issue?.path ?? [])].join('.')));
   }
 
-  const factory = deps.services[route.repo] as ServiceFactory<RepoName> | undefined;
-  if (factory === undefined) throw new Refusal(503, errorBody('unavailable', `${route.repo} is not served yet`));
+  const entry = deps.services[route.repo] as ServiceFactory<RepoName> | OutsideTransaction<RepoName> | undefined;
+  if (entry === undefined) throw new Refusal(503, errorBody('unavailable', `${route.repo} is not served yet`));
 
   const events: { readers: readonly ReaderId[]; areas: readonly QueryArea[] }[] = [];
   const jobs: JobRequest[] = [];
+  const replyHeaders = new Map<string, string>();
+  const shared = (): Omit<ServiceContext, 'tx'> => ({
+    clock: deps.clock,
+    reader: session?.reader ?? null,
+    zone,
+    request: { header: (name) => c.req.header(name), address: address(c) },
+    reply: { header: (name, value) => void replyHeaders.set(name, value) },
+    events: { invalidate: (to, areas) => events.push({ readers: [...to], areas: [...areas] }) },
+    jobs: { enqueue: (job) => jobs.push(job) },
+  });
+  const invoke = (service: unknown) => {
+    const call = (service as Record<string, ((...args: unknown[]) => Promise<unknown>) | undefined>)[route.method];
+    if (call === undefined) throw new Refusal(503, errorBody('unavailable', `${route.repo}.${route.method} is not served yet`));
+    return call.apply(service, [...(parsed.data as readonly unknown[])]);
+  };
+  const reset = () => {
+    events.length = 0;
+    jobs.length = 0;
+    replyHeaders.clear();
+  };
+
   let value: unknown;
   try {
-    value = await inTransaction(deps.db, async (tx) => {
-      events.length = 0;
-      jobs.length = 0;
+    if (typeof entry === 'function') {
+      value = await inTransaction(deps.db, async (tx) => {
+        reset();
+        if (session !== null && zone !== session.timeZone) {
+          await tx.update(readers).set({ timeZone: zone }).where(eq(readers.id, session.reader));
+        }
+        return invoke(entry({ ...shared(), tx }));
+      });
+    } else {
       if (session !== null && zone !== session.timeZone) {
-        await tx.update(readers).set({ timeZone: zone }).where(eq(readers.id, session.reader));
+        await deps.db.update(readers).set({ timeZone: zone }).where(eq(readers.id, session.reader));
       }
-      const ctx: ServiceContext = {
-        tx,
-        clock: deps.clock,
-        reader: session?.reader ?? null,
-        zone,
-        events: { invalidate: (to, areas) => events.push({ readers: [...to], areas: [...areas] }) },
-        jobs: { enqueue: (job) => jobs.push(job) },
-      };
-      const service = factory(ctx) as unknown as Record<string, (...args: readonly unknown[]) => Promise<unknown>>;
-      const call = service[route.method];
-      if (call === undefined) throw new Refusal(503, errorBody('unavailable', `${route.repo}.${route.method} is not served yet`));
-      return call.apply(service, [...(parsed.data as readonly unknown[])]);
-    });
+      const ctx: PlainContext = { ...shared(), db: deps.db };
+      value = await invoke(entry.outsideTransaction(ctx));
+    }
   } catch (error) {
     if (isRepoError(error)) throw new Refusal(STATUS_OF[error.code], errorBody(error.code, error.message));
     throw error;
   }
+  for (const [name, headerValue] of replyHeaders) c.header(name, headerValue);
 
   // released only now, after commit: nothing escapes a rolled-back call
   await Promise.all([...events.map((e) => deps.events.publish(e.readers, e.areas)), ...jobs.map((job) => deps.jobs.enqueue(job))]).catch(

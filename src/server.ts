@@ -16,7 +16,7 @@ import { createDb } from './db/client';
 import { migrateUnderLock } from './db/migrate';
 import { mountRpc } from './rpc/dispatch';
 import { systemClock } from './services/clock';
-import { SERVICES } from './services/registry';
+import { createServices } from './services/registry';
 import type { Config } from './config/config';
 import type { Logger } from './config/logger';
 import { onShutdown } from './lifecycle';
@@ -51,13 +51,14 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
     systemClock,
   );
   mountAuth(app, auth, log);
+  const limiter = redisRateLimiter(redis);
   mountRpc(app, {
     db,
     clock: systemClock,
     log,
     authenticate: sessionReader(auth, db),
-    limiter: redisRateLimiter(redis),
-    services: SERVICES,
+    limiter,
+    services: createServices({ auth, limiter }),
     // the Live_Channel (task 14) and the Job_Queue (task 15) replace these
     events: { publish: async (readers, areas) => log.debug({ readers, areas }, 'invalidation (no live channel yet)') },
     jobs: { enqueue: async (job) => log.debug({ job: job.name }, 'job (no queue yet)') },

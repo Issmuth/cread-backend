@@ -6,7 +6,7 @@
 import type { RepoName, Repositories } from '@core/data/repositories';
 import type { ReaderId } from '@core/domain';
 
-import type { Tx } from '../db/client';
+import type { Db, Tx } from '../db/client';
 import type { ServerClock } from './clock';
 
 /** A top-level query area of the app's Query_Layer (`cread/src/query/keys.ts`). */
@@ -51,8 +51,22 @@ export interface JobSink {
   enqueue(job: JobRequest): void;
 }
 
+/** What a service may read of the HTTP request (the bearer token, `X-Provider-Token`, the caller's address). */
+export interface RequestView {
+  header(name: string): string | undefined;
+  /** The caller's address, for per-address limits. */
+  readonly address: string;
+}
+
+/** Response headers a service sets (the `Set-Auth-Token` of a sign-in); sent only when the call succeeds. */
+export interface ReplySink {
+  header(name: string, value: string): void;
+}
+
 export interface ServiceContext {
   readonly tx: Tx;
+  readonly request: RequestView;
+  readonly reply: ReplySink;
   readonly clock: ServerClock;
   /** The signed-in reader; null on the public methods (Requirement 4.6). */
   readonly reader: ReaderId | null;
@@ -63,3 +77,18 @@ export interface ServiceContext {
 }
 
 export type ServiceFactory<K extends RepoName> = (ctx: ServiceContext) => Repositories[K];
+
+/** The context of a repository that runs outside a dispatcher transaction: the Database itself instead. */
+export type PlainContext = Omit<ServiceContext, 'tx'> & { readonly db: Db };
+
+/**
+ * A repository whose writes go through a library with its own connection (the Auth_Service's Better
+ * Auth), served without a dispatcher transaction so no connection is held idle around them.
+ */
+export interface OutsideTransaction<K extends RepoName> {
+  readonly outsideTransaction: (ctx: PlainContext) => Repositories[K];
+}
+
+export function outsideTransaction<K extends RepoName>(factory: (ctx: PlainContext) => Repositories[K]): OutsideTransaction<K> {
+  return { outsideTransaction: factory };
+}

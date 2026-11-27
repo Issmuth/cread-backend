@@ -201,7 +201,7 @@ describe('RPC dispatcher (Requirements 4, 5)', () => {
 
   it('answers 429 with Retry-After past the reader limit (Requirement 5.3)', async () => {
     const h = harness(streakService({ getStreak: async () => 1 }), {
-      limiter: { hit: async () => ({ allowed: false, retryAfterMs: 1500 }) },
+      limiter: { hit: async () => ({ allowed: false, retryAfterMs: 1500 }), check: async () => ({ allowed: true }) },
     });
     const res = await call(h.app, '/rpc/streak/getStreak', []);
     expect(res.status).toBe(429);

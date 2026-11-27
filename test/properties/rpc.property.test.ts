@@ -35,7 +35,7 @@ function appWith(run: (ctx: ServiceContext) => Promise<unknown>): Hono {
     clock: pinnedClock(DEMO_NOW),
     log: createLogger({ LOG_LEVEL: 'fatal', ROLE: 'api', ENVIRONMENT: 'development' }),
     authenticate: async () => ({ reader: 'r-1', timeZone: 'UTC' }),
-    limiter: { hit: async () => ({ allowed: true }) },
+    limiter: { hit: async () => ({ allowed: true }), check: async () => ({ allowed: true }) },
     services,
     events: { publish: async () => undefined },
     jobs: { enqueue: async () => undefined },

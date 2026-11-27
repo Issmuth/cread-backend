@@ -86,6 +86,8 @@ describe('Auth_Service (Requirements 6.1, 6.2, 6.3, 6.5, 6.7)', () => {
   });
 
   it('signs in through an emailed link and hands the app a single-use code, never the token', async () => {
+    // links sign in existing accounts only (decision I24)
+    await post('/auth/sign-up/email', { email: 'dee@example.com', password: 'password-d', name: 'dee' });
     const asked = await post('/auth/sign-in/magic-link', { email: 'dee@example.com', callbackURL: APP_RETURN_PATH });
     expect(asked.status).toBe(200);
     expect(mail.sent).toHaveLength(1);
@@ -113,6 +115,17 @@ describe('Auth_Service (Requirements 6.1, 6.2, 6.3, 6.5, 6.7)', () => {
     // and the link itself works once
     const again = await app.request(local(link), { redirect: 'manual' });
     expect(again.headers.get('location') ?? '').toContain('error');
+  });
+
+  it('never creates an account from a link', async () => {
+    await post('/auth/sign-in/magic-link', { email: 'nobody@example.com', callbackURL: APP_RETURN_PATH });
+    const link = /https?:\/\/\S+/.exec(mail.sent[0]?.text ?? '')?.[0];
+    if (link !== undefined) {
+      const verified = await app.request(local(link), { redirect: 'manual' });
+      expect(verified.headers.get('location') ?? '').toContain('error');
+    }
+    const { rows } = await test.client.query<{ n: number }>('select count(*)::int as n from auth_users');
+    expect(rows[0]?.n).toBe(0);
   });
 
   it('refuses the app-return page without a fresh session', async () => {

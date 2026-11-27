@@ -19,12 +19,23 @@ export interface RecordedEvent {
 
 export interface TestContext extends ServiceContext {
   readonly clock: PinnedClock;
-  readonly recorded: { readonly events: RecordedEvent[]; readonly jobs: JobRequest[] };
+  readonly recorded: { readonly events: RecordedEvent[]; readonly jobs: JobRequest[]; readonly headers: Map<string, string> };
 }
 
-export function testContext(tx: Tx | Db, options: { reader?: ReaderId | null; zone?: string; now?: number } = {}): TestContext {
+export interface TestContextOptions {
+  reader?: ReaderId | null;
+  zone?: string;
+  now?: number;
+  /** Request headers the service may read (lower-case names). */
+  headers?: Record<string, string>;
+  address?: string;
+}
+
+export function testContext(tx: Tx | Db, options: TestContextOptions = {}): TestContext {
   const events: RecordedEvent[] = [];
   const jobs: JobRequest[] = [];
+  const headers = new Map<string, string>();
+  const sent = options.headers ?? {};
   return {
     // a test may pass the Database itself where no transaction is needed
     tx: tx as Tx,
@@ -33,6 +44,8 @@ export function testContext(tx: Tx | Db, options: { reader?: ReaderId | null; zo
     zone: options.zone ?? DEMO_ZONE,
     events: { invalidate: (readers, areas) => events.push({ readers: [...readers], areas: [...areas] }) },
     jobs: { enqueue: (job) => jobs.push(job) },
-    recorded: { events, jobs },
+    request: { header: (name) => sent[name.toLowerCase()], address: options.address ?? '203.0.113.7' },
+    reply: { header: (name, value) => void headers.set(name, value) },
+    recorded: { events, jobs, headers },
   };
 }

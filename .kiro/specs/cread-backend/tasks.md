@@ -87,7 +87,7 @@ Notes for every task:
     - An `EmailSender` interface with a Resend implementation (its Node SDK, `RESEND_API_KEY`, a custom sending domain with SPF and DKIM) and a recording stub for tests
     - _Requirements: 6.1, 6.2, 6.3, 6.5_
 
-  - [ ] 4.2 Implement the AuthRepo and ProfileRepo services
+  - [x] 4.2 Implement the AuthRepo and ProfileRepo services
     - The AuthRepo table of design component 6, sign-in rate limits, email change through confirmation, `onboardingDone` and Reader_Time_Zone on the profile, the reader-name check of UI Requirement 22
     - _Requirements: 6.4, 6.6, 6.7, 7.2_
 

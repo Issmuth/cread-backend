@@ -13,7 +13,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { bearer } from 'better-auth/plugins/bearer';
 import { magicLink } from 'better-auth/plugins/magic-link';
 import { oneTimeToken } from 'better-auth/plugins/one-time-token';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import type { Db } from '../db/client';
 import { authAccounts, authSessions, authUsers, authVerifications, readers } from '../db/schema';
@@ -88,6 +88,8 @@ export function createAuth(db: Db, config: AuthConfig, email: EmailSender, clock
       magicLink({
         expiresIn: LINK_SECONDS,
         allowedAttempts: 1,
+        // links sign in existing accounts only; new accounts start from "Create account"
+        disableSignUp: true,
         sendMagicLink: async ({ email: to, url }) => email.send({ to, ...EMAILS.signInLink(url) }),
       }),
       // codes are made only by the app-return page on the server, never asked for by a client
@@ -95,6 +97,15 @@ export function createAuth(db: Db, config: AuthConfig, email: EmailSender, clock
     ],
     databaseHooks: {
       user: {
+        update: {
+          // a confirmed email change lands here: the pending address is now the account's (Requirement 6.4)
+          after: async (user) => {
+            await db
+              .update(readers)
+              .set({ pendingEmail: null })
+              .where(and(eq(readers.userId, user.id), sql`lower(${readers.pendingEmail}) = ${user.email.toLowerCase()}`));
+          },
+        },
         create: {
           after: async (user) => {
             const now = clock.now();

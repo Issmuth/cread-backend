@@ -14,7 +14,10 @@ export interface RateLimit {
 export type RateDecision = { readonly allowed: true } | { readonly allowed: false; readonly retryAfterMs: number };
 
 export interface RateLimiter {
+  /** Records a hit when the window has room for it. */
   hit(key: string, rule: RateLimit, now: number): Promise<RateDecision>;
+  /** Whether a hit would be allowed now, recording nothing (for limits that count only failures). */
+  check(key: string, rule: RateLimit, now: number): Promise<RateDecision>;
 }
 
 /**
@@ -26,6 +29,20 @@ export interface RateLimiter {
 export function redisRateLimiter(redis: Redis, prefix = 'rl:'): RateLimiter {
   let sequence = 0;
   return {
+    async check(key, rule, now) {
+      const redisKey = `${prefix}${key}`;
+      const results =
+        (await redis
+          .multi()
+          .zremrangebyscore(redisKey, '-inf', now - rule.windowMs)
+          .zcard(redisKey)
+          .zrange(redisKey, 0, 0, 'WITHSCORES')
+          .exec()) ?? [];
+      const count = Number(results[1]?.[1] ?? 0);
+      if (count < rule.limit) return { allowed: true };
+      const oldest = Number((results[2]?.[1] as string[] | undefined)?.[1] ?? now);
+      return { allowed: false, retryAfterMs: Math.max(1, oldest + rule.windowMs - now) };
+    },
     async hit(key, rule, now) {
       const redisKey = `${prefix}${key}`;
       sequence = (sequence + 1) % 1_000_000;
@@ -50,6 +67,9 @@ export function redisRateLimiter(redis: Redis, prefix = 'rl:'): RateLimiter {
 
 /** The limits applied by the dispatcher; auth flows add their own (Requirement 6.6, task 4.2). */
 export const LIMITS = {
+  /** Failed sign-ins per email and per address in 15 minutes (Requirement 6.6). */
+  failedSignInEmail: { limit: 5, windowMs: 15 * 60_000 },
+  failedSignInAddress: { limit: 20, windowMs: 15 * 60_000 },
   /** Every call of a signed-in reader. */
   reader: { limit: 300, windowMs: 60_000 },
   /** Every signed-out call from one address. */
