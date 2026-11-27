@@ -125,7 +125,7 @@ Notes for every task:
     - Port the crop boxes, trim, Cover_Strip window search, ink choice and label rule of `cread/scripts/build-spines.py` to Node with `sharp`, keeping every constant; check the output strips against the app's `coverStrips.ts` within rounding
     - _Requirements: 10.3_
 
-  - [ ] 7.4 Publish Book_Versions
+  - [x] 7.4 Publish Book_Versions
     - Content-hashed keys in the public bucket with immutable caching; switch the Catalogue row and `book_versions` in one transaction; skip unchanged books
     - _Requirements: 10.4, 10.5, 11.1, 32.5_
 

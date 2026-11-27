@@ -8,6 +8,7 @@ import { Redis } from 'ioredis';
 import pg from 'pg';
 
 import { createApp } from './api/app';
+import { mountBookText } from './api/books';
 import { createAuth, sessionReader } from './auth/auth';
 import { resendSender } from './auth/email';
 import { mountAuth } from './auth/routes';
@@ -51,6 +52,7 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
     systemClock,
   );
   mountAuth(app, auth, log);
+  mountBookText(app, db);
   const limiter = redisRateLimiter(redis);
   mountRpc(app, {
     db,
