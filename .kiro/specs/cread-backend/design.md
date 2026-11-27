@@ -12,7 +12,7 @@ This feature builds the backend the Cread_App was designed for. The app already 
 | HTTP | Hono | Small, fast, typed routing; runs on plain Node with `@hono/node-server` |
 | Database | PostgreSQL 16 (the Host's add-on) through Drizzle ORM and `drizzle-kit` migrations | Typed queries and SQL migrations in git; a plain `pg_dump` moves it to any host |
 | Queue and cache | Redis (the Host's add-on), BullMQ, a Redis rate limiter, Redis pub/sub | Jobs, limits and live fan-out survive restarts and work across instances |
-| Auth | Better Auth with its Drizzle adapter, email and password, Google, Apple, magic link | Accounts and sessions live in our Database; the app keeps a bearer Session_Token |
+| Auth | Better Auth with its Drizzle adapter, email and password, Google, magic link (Apple at the iOS release) | Accounts and sessions live in our Database; the app keeps a bearer Session_Token |
 | Email | Resend through its Node SDK, behind an `EmailSender` interface | Sign-in links, password resets, email confirmations and export notices; a later provider (Ferry Send) is one adapter |
 | Objects | Cloudflare R2 (S3 API), public `books` bucket behind the CDN, private `uploads` bucket | No egress fees for book downloads; pre-signed uploads keep pictures off the API |
 | Push | Expo push service through `expo-server-sdk` | One service for iOS and Android, matching the app's Expo stack |
@@ -149,7 +149,7 @@ cread-backend/
 
 ### 1. Configuration (`src/config/`)
 
-One schema validates the environment at start-up (Requirement 3). It exports a frozen, typed `Config`. Variables: `ROLE`, `ENVIRONMENT`, `PORT`, `PUBLIC_BASE_URL`, `DATABASE_URL`, `DATABASE_POOL_SIZE`, `REDIS_URL`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BOOKS_BUCKET`, `R2_UPLOADS_BUCKET`, `CDN_BASE_URL`, `CDN_SIGNING_KEY`, `AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `EXPO_ACCESS_TOKEN`, `ALLOWED_CORE_COMMITS`, `ERROR_TRACKING_DSN` (optional), `LOG_LEVEL`.
+One schema validates the environment at start-up (Requirement 3). It exports a frozen, typed `Config`. Variables: `ROLE`, `ENVIRONMENT`, `PORT`, `PUBLIC_BASE_URL`, `DATABASE_URL`, `DATABASE_POOL_SIZE`, `REDIS_URL`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BOOKS_BUCKET`, `R2_UPLOADS_BUCKET`, `CDN_BASE_URL`, `CDN_SIGNING_KEY`, `AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `EXPO_ACCESS_TOKEN`, `ALLOWED_CORE_COMMITS`, `ERROR_TRACKING_DSN` (optional), `LOG_LEVEL`.
 
 ### 2. Shared_Core bridge (`src/shared/`)
 
@@ -193,12 +193,12 @@ One module per repository, mirroring `cread/src/data/mock/repos/*.ts`: the same 
 
 ### 6. Auth (`src/auth/`)
 
-Better Auth is mounted at `/auth/*` with the Drizzle adapter, the bearer-token plugin for mobile, email and password, Google and Apple providers, magic links and email verification. The AuthRepo methods are served as RPC_Routes that call Better Auth's server API, so the app keeps one transport:
+Better Auth is mounted at `/auth/*` with the Drizzle adapter, the bearer-token plugin for mobile, email and password, the Google provider, magic links and email verification. The first release is Android only, so the Apple provider is added with the iOS release; until then `signInWithProvider('apple')` rejects with `invalid_input`. The AuthRepo methods are served as RPC_Routes that call Better Auth's server API, so the app keeps one transport:
 
 | AuthRepo method | Server behaviour |
 | --- | --- |
 | `signUp`, `logIn` | Create or verify credentials; return `Session` and a Session_Token (the Client_Adapter stores the token) |
-| `signInWithProvider` | Exchange the provider's ID token (from the app's native Google or Apple sign-in) for a session |
+| `signInWithProvider` | Exchange the Google ID token from the app's native Google sign-in for a session; `apple` rejects with `invalid_input` until the iOS release |
 | `requestPasswordReset`, `requestSignInLink` | Email a 15-minute single-use link; same answer for unknown emails |
 | `updateAccount` | Email change through confirmation; password change revokes other sessions |
 | `accountEmail` | Current and unconfirmed email |

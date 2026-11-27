@@ -18,6 +18,7 @@ This feature builds the real backend in `cread-backend/`: an HTTP service and a 
 
 - Stack (approved 27 Nov 2026): Node.js 22 with TypeScript and the Hono web framework; PostgreSQL 16 through the Drizzle ORM; Redis for the Job_Queue (BullMQ), rate limits and Live_Channel fan-out; Better Auth for accounts and sessions; Cloudflare R2 with its CDN for book texts, covers, spines and uploads; Expo's push service for notifications; Resend for transactional email (chosen 27 Nov 2026).
 - Live updates: built over WebSocket, assuming the Host supports it (decided 27 Nov 2026); the server-sent-events fallback of Requirement 28 stays, so a Host without WebSocket, or a move to a fallback Host, needs no client change.
+- Platforms: the first release is Android only (decided 27 Nov 2026). Sign in with Apple is deferred to the iOS release; until then the service offers email and password, Google and emailed sign-in links.
 - Email: Resend sends sign-in links, password resets, email confirmations and export notices behind one sender interface. Ferry Send (`ferry.et`), an Ethiopian service still being built, is the intended later replacement once it launches with published limits and its terms allow app-generated mail.
 - Host: EthioDeploy (`ethiodeploy.com`) first, as one web service (the Cread_API) and one background worker (the Worker) built from one Dockerfile, with its managed PostgreSQL and Redis add-ons. Railway, Render, Fly.io, DigitalOcean App Platform or a Coolify server are the fallbacks, so nothing may depend on a host-specific feature.
 - Contract: the backend serves the app's Repository_Contract unchanged. Where a rule is not written in the `cread-ui-port` requirements, the Mock_Backend in `cread/src/data/mock/` is the Reference_Implementation, and the Contract_Suite run against both decides parity.
@@ -44,7 +45,7 @@ This feature builds the real backend in `cread-backend/`: an HTTP service and a 
 3. Which place-search provider backs the PlaceRepo, under which usage policy? (Requirement 23.)
 4. Settled 27 Nov 2026: Resend, with a custom sending domain carrying SPF and DKIM records. Its free tier (about 3,000 emails a month, 100 a day) is to be confirmed on Resend's pricing page before launch. (Requirement 6.)
 5. Who designs the empty states the app needs once accounts start empty? (Requirement 36.)
-6. Google and Apple developer credentials for sign-in, and the App Store and Play Store accounts for push.
+6. The Google developer credentials for sign-in and the Play Store account for push (Apple's are needed only for the iOS release).
 
 ## Glossary
 
@@ -87,7 +88,7 @@ This feature builds the real backend in `cread-backend/`: an HTTP service and a 
 - **Demo_Seed**: the Prototype's sample data (UI Requirement 77) loaded into Staging.
 - **Moderation_Queue**: the table of reports on readers, notes and chat entries awaiting review.
 - **Export_Bundle**: the archive of a reader's data produced on request.
-- **Exchange_Rules**, **Checkpoint**, **Race_Position**, **Streak_Engine**, **Lit_Day**, **Missed_Day**, **Freeze**, **Open_Missed_Day**, **XP_Balance**, **Friend_Streak**, **Word_Scheduler**, **Hunt_Line**, **Paper_Shelf**, **Swap_Request**, **Swap**, **Meet_Up**, **Canonical_Page**, **Furthest_Page**, **Text_Pipeline**, **Content_Variant**, **Feed_Item**, **Inbox_Item**, **Query_Layer**, **Local_Store**, **Mock_Backend**, **Seed_Data**, **Screen_Gallery**, **Log_In_Screen**, **Lapsed_Screen**, **Account_Screen**, **Delete_Sheet**: as defined in the `cread-ui-port` glossary.
+- **Exchange_Rules**, **Checkpoint**, **Race_Position**, **Streak_Engine**, **Lit_Day**, **Missed_Day**, **Freeze**, **Open_Missed_Day**, **XP_Balance**, **Friend_Streak**, **Word_Scheduler**, **Hunt_Line**, **Paper_Shelf**, **Swap_Request**, **Swap**, **Meet_Up**, **Canonical_Page**, **Furthest_Page**, **Text_Pipeline**, **Content_Variant**, **Feed_Item**, **Inbox_Item**, **Query_Layer**, **Local_Store**, **Mock_Backend**, **Seed_Data**, **Screen_Gallery**, **Sign_Up_Screen**, **Log_In_Screen**, **Lapsed_Screen**, **Account_Screen**, **Delete_Sheet**: as defined in the `cread-ui-port` glossary.
 
 ## Requirements
 
@@ -153,12 +154,12 @@ This feature builds the real backend in `cread-backend/`: an HTTP service and a 
 
 ### Requirement 6: Authentication and sessions
 
-**User Story:** As a reader, I want to create an account and sign in with email, Google or Apple and stay signed in, so that my shelf, streak and notes are mine on any phone.
+**User Story:** As a reader, I want to create an account and sign in with email or Google and stay signed in, so that my shelf, streak and notes are mine on any phone.
 
 #### Acceptance Criteria
 
 1. THE Auth_Service SHALL create accounts with an email and a password of at least 8 characters (UI Requirement 21), SHALL store passwords only as salted hashes, and SHALL reject an email already in use with `conflict`.
-2. THE Auth_Service SHALL sign readers in with email and password, with Google and with Apple, and SHALL return the `Session` of the Shared_Core together with a Session_Token.
+2. THE Auth_Service SHALL sign readers in with email and password and with Google, and SHALL return the `Session` of the Shared_Core together with a Session_Token. IF `auth.signInWithProvider` is called with `apple` before the iOS release, THEN THE Cread_API SHALL reject it with `invalid_input`.
 3. WHEN a reader asks for a sign-in link or a password reset, THE Auth_Service SHALL email a single-use link that expires after 15 minutes, and SHALL answer the same way whether or not the email has an account.
 4. WHEN a reader changes their email on the Account_Screen, THE Auth_Service SHALL keep the old email until the new one is confirmed through an emailed link, and `auth.accountEmail` SHALL report the unconfirmed email meanwhile.
 5. THE Auth_Service SHALL keep a session valid for 60 days, renew it on use, and revoke it on log-out, on a password change (other sessions only) and on account deletion.
@@ -501,6 +502,7 @@ This feature builds the real backend in `cread-backend/`: an HTTP service and a 
 6. THE Cread_App SHALL download, cache and open non-bundled book texts as Requirement 11 states, and show covers and spines from URLs through `makeSpine` and `bookImages`.
 7. THE Cread_App SHALL upload pictures through the pre-signed URLs of Requirement 27.
 8. THE Cread_App SHALL show an empty state on every screen whose data can now be empty, once those states are designed (Open question 5), and SHALL not ship the Client_Adapter to production before then.
+9. WHILE the Cread_App runs on Android, THE Sign_Up_Screen and THE Log_In_Screen SHALL leave out "Continue with Apple", until the iOS release adds Sign in with Apple.
 
 ### Requirement 37: Staging and demo data
 

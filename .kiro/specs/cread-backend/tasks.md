@@ -83,7 +83,7 @@ Notes for every task:
 
 - [ ] 4. Authentication
   - [ ] 4.1 Mount Better Auth
-    - Drizzle adapter, bearer tokens for mobile, email and password (8+ characters), Google and Apple ID-token sign-in, magic links, email verification, 60-day renewing sessions
+    - Drizzle adapter, bearer tokens for mobile, email and password (8+ characters), Google ID-token sign-in (Apple rejected with `invalid_input` until the iOS release), magic links, email verification, 60-day renewing sessions
     - An `EmailSender` interface with a Resend implementation (its Node SDK, `RESEND_API_KEY`, a custom sending domain with SPF and DKIM) and a recording stub for tests
     - _Requirements: 6.1, 6.2, 6.3, 6.5_
 
@@ -320,6 +320,10 @@ Notes for every task:
     - Once Open question 5 is settled, add the designed empty states to every screen whose data can be empty; keep the production build on the mock until then
     - _Requirements: 36.8_
 
+  - [ ] 16.7 Leave out Sign in with Apple on Android
+    - Hide "Continue with Apple" on the Sign_Up_Screen and Log_In_Screen when `Platform.OS === 'android'`
+    - _Requirements: 36.9, 6.2_
+
 - [ ] 17. Staging and the Demo_Seed
   - [ ] 17.1 Load the Demo_Seed into Staging
     - Build the Prototype's sample data with the app's seed builders and write it to the Database, including `corvid@mail.example`
@@ -380,7 +384,7 @@ Notes for every task:
     { "id": 14, "tasks": ["13.2", "14.2", "15.1"] },
     { "id": 15, "tasks": ["13.3", "14.3", "15.2", "15.3", "15.4", "15.5"] },
     { "id": 16, "tasks": ["15.6", "15.7", "16.1", "16.2", "16.3", "16.4", "16.5", "17.1"] },
-    { "id": 17, "tasks": ["16.6", "17.2", "18.1", "18.2"] },
+    { "id": 17, "tasks": ["16.6", "16.7", "17.2", "18.1", "18.2"] },
     { "id": 18, "tasks": ["18.3", "18.4"] }
   ]
 }
