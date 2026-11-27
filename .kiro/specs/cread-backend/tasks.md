@@ -46,7 +46,7 @@ Notes for every task:
     - Commit the first Migration; apply pending Migrations at API start-up under a PostgreSQL advisory lock so only one instance migrates
     - _Requirements: 33.5_
 
-  - [ ] 2.3 Build the test harness
+  - [x] 2.3 Build the test harness
     - PGlite with Migrations applied per test file, an in-memory Redis substitute, a pinned Server_Clock, and a `ServiceContext` builder with recording EventSink and JobSink
     - Set fast-check's default to at least 100 runs per property
     - _Requirements: 38.1, 38.2, 8.1_

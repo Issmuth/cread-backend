@@ -15,6 +15,10 @@ export default defineConfig({
   },
   test: {
     include: ['test/**/*.test.ts'],
+    setupFiles: ['test/setup.ts'],
+    // each file opens its own in-process PostgreSQL; PGlite starts in about a second
+    testTimeout: 20_000,
+    hookTimeout: 60_000,
     environment: 'node',
   },
 });
