@@ -26,7 +26,7 @@ Notes for every task:
     - Import `REPO_METHODS` and the `Repositories` types; a smoke test compiles one engine call (`computeStreak`)
     - _Requirements: 2.1, 2.2, 2.3_
 
-  - [ ] 1.3 Validate configuration at start-up
+  - [x] 1.3 Validate configuration at start-up
     - Write the environment schema of design component 1 and `.env.example`; exit with the variable's name on failure
     - Add a redacting logger (pino) that never prints secrets, tokens or emails
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 33.1_
