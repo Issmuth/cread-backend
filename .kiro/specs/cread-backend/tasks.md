@@ -13,7 +13,7 @@ Notes for every task:
 
 ## Tasks
 
-- [ ] 1. Project foundation
+- [x] 1. Project foundation
   - [x] 1.1 Scaffold the TypeScript project
     - Create the folder layout of the design, `package.json` scripts (`dev`, `build`, `start:api`, `start:worker`, `typecheck`, `lint`, `test`, `db:generate`, `db:migrate`, `ingest`), strict `tsconfig.json`, ESLint rules (no `any`, no `@ts-ignore`, no default exports outside entry points) and Vitest
     - Add `.gitignore` for `.env*`, keys, Backups and build output, and keep `.kiro/` tracked
@@ -55,7 +55,7 @@ Notes for every task:
     - Run `EXPLAIN` on every registered query against a table filled past 1,000 rows and fail on a sequential scan
     - _Requirements: 32.3_
 
-- [ ] 3. RPC layer
+- [x] 3. RPC layer
   - [x] 3.1 Build the route table and argument schemas
     - Generate one route per `REPO_METHODS` entry; write one argument schema per method; add a type test that each schema's inferred type equals the method's parameters
     - _Requirements: 4.1, 4.3_
@@ -81,7 +81,7 @@ Notes for every task:
     - **Property 16: Rate limits hold in every window**
     - **Validates: Requirements 5.3, 6.6, 31.2**
 
-- [ ] 4. Authentication
+- [x] 4. Authentication
   - [x] 4.1 Mount Better Auth
     - Drizzle adapter, bearer tokens for mobile, email and password (8+ characters), Google ID-token sign-in (Apple rejected with `invalid_input` until the iOS release), magic links, email verification, 60-day renewing sessions
     - An `EmailSender` interface with a Resend implementation (its Node SDK, `RESEND_API_KEY`, a custom sending domain with SPF and DKIM) and a recording stub for tests
