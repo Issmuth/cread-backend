@@ -42,7 +42,10 @@ describe('argument schemas (Requirements 4.3, 31.3)', () => {
     expect(parse('auth', 'signUp', ['a@b.example', 'short'])?.success).toBe(false);
     expect(parse('note', 'add', [{ bookId: 'crime', page: 1, audience: 'friends', text: 'x'.repeat(501) }])?.success).toBe(false);
     expect(parse('note', 'add', [{ bookId: 'crime', page: 1, audience: 'friends', text: '   ' }])?.success).toBe(false);
-    expect(parse('chat', 'send', ['s-1', 'x'.repeat(1001)])?.success).toBe(false);
+    // 1 to 240 characters (UI Requirement 60.4)
+    expect(parse('chat', 'send', ['s-1', 'x'.repeat(241)])?.success).toBe(false);
+    expect(parse('chat', 'send', ['s-1', 'x'.repeat(240)])?.success).toBe(true);
+    expect(parse('chat', 'send', ['s-1', ''])?.success).toBe(false);
     expect(
       parse('chat', 'propose', [
         's-1',

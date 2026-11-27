@@ -25,6 +25,8 @@ const newPassword = z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH)
  * backend does not install. `test/schemas.test.ts` pins both to the engine's values.
  */
 export const MAX_NAME_LENGTH = 18;
+/** A swap-chat message is 1 to 240 characters (UI Requirement 60.4). */
+export const MAX_CHAT_LENGTH = 240;
 export const nameLength = (trimmed: string): number => [...trimmed].length;
 const readerName = z.string().refine((value) => nameLength(value.trim()) <= MAX_NAME_LENGTH, `at most ${MAX_NAME_LENGTH} characters`);
 
@@ -256,7 +258,7 @@ export const SCHEMAS = {
   },
   chat: {
     get: z.tuple([id]),
-    send: z.tuple([id, z.string().trim().min(1).max(1000)]),
+    send: z.tuple([id, z.string().trim().min(1).max(MAX_CHAT_LENGTH)]),
     propose: z.tuple([id, z.object({ day: isoDate, time: clockTime, place: publicPlace, saveToMyPlaces: z.boolean() })]),
     agree: z.tuple([id, id]),
     declineProposal: z.tuple([id, id]),

@@ -39,4 +39,23 @@ export default defineConfig(
     },
   },
   { files: DEFAULT_EXPORT_OK, rules: { 'no-restricted-syntax': 'off' } },
+  // The contract runner alone drives the app's Client_Adapter (task 5.3); it is test code, never served
+  {
+    files: ['test/contract/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^@core/(?!domain(/|$)|engines/|data/repositories(/|$)|data/http$)',
+              message: 'The contract runner may also import @core/data/http, the Client_Adapter.',
+            },
+            { regex: '^@/', message: '`@/` is the app alias inside vendor/cread.' },
+            { regex: '(^|/)vendor/', message: 'Reach the Shared_Core through the @core alias.' },
+          ],
+        },
+      ],
+    },
+  },
 );
