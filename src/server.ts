@@ -8,6 +8,9 @@ import { Redis } from 'ioredis';
 import pg from 'pg';
 
 import { createApp } from './api/app';
+import { createAuth, sessionReader } from './auth/auth';
+import { resendSender } from './auth/email';
+import { mountAuth } from './auth/routes';
 import { redisRateLimiter } from './api/rateLimit';
 import { createDb } from './db/client';
 import { migrateUnderLock } from './db/migrate';
@@ -34,12 +37,25 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
     probes: { database: () => pool.query('select 1'), redis: () => redis.ping() },
     version: VERSION,
   });
+  const db = createDb(pool);
+  const auth = createAuth(
+    db,
+    {
+      secret: config.AUTH_SECRET,
+      baseUrl: config.PUBLIC_BASE_URL,
+      ...(config.GOOGLE_CLIENT_ID !== undefined && config.GOOGLE_CLIENT_SECRET !== undefined
+        ? { google: { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET } }
+        : {}),
+    },
+    resendSender(config.RESEND_API_KEY, config.EMAIL_FROM),
+    systemClock,
+  );
+  mountAuth(app, auth, log);
   mountRpc(app, {
-    db: createDb(pool),
+    db,
     clock: systemClock,
     log,
-    // replaced by the Auth_Service in task 4.1: until then no session is valid
-    authenticate: async () => null,
+    authenticate: sessionReader(auth, db),
     limiter: redisRateLimiter(redis),
     services: SERVICES,
     // the Live_Channel (task 14) and the Job_Queue (task 15) replace these

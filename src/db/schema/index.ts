@@ -1,8 +1,6 @@
-/**
- * The Database schema (design, Data Models), one module per area. The Auth_Service's tables
- * (`user`, `session`, `account`, `verification`) are added with task 4.1.
- */
+/** The Database schema (design, Data Models), one module per area. */
 export * from './account';
+export * from './auth';
 export * from './catalogue';
 export * from './clubs';
 export * from './exchange';

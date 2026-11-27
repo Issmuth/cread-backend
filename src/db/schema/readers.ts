@@ -1,9 +1,15 @@
 /** Readers and blocks (Requirements 6.7, 8.2, 20.3). The Auth_Service's own tables come with task 4.1. */
 import type { FaceChoice, ReaderAvatar } from '@core/domain';
 import { sql } from 'drizzle-orm';
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, jsonb, pgSequence, pgTable, primaryKey, text, uniqueIndex } from 'drizzle-orm/pg-core';
 
 import { id, instant, isoDate } from './columns';
+
+/**
+ * Reader numbers for new accounts ("Reader no. 010001"). Starts above the Prototype's sample numbers,
+ * which the Demo_Seed inserts as they are (004217 and the rest), so the two never collide in Staging.
+ */
+export const readerNoSequence = pgSequence('reader_no_seq', { startWith: 10001 });
 
 export const readers = pgTable(
   'readers',
@@ -22,6 +28,8 @@ export const readers = pgTable(
     avatar: jsonb('avatar').$type<ReaderAvatar>().notNull(),
     timeZone: text('time_zone').notNull(),
     onboardingDone: boolean('onboarding_done').notNull().default(false),
+    /** An email change awaiting confirmation from the new address (Requirement 6.4). */
+    pendingEmail: text('pending_email'),
     createdAt: instant('created_at').notNull(),
     /** Set when deletion is requested; the reader leaves every list at once (Requirement 7.4). */
     deletedAt: instant('deleted_at'),

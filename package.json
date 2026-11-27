@@ -20,11 +20,13 @@
   "license": "UNLICENSED",
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "better-auth": "^1.7.28",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
     "ioredis": "^5.11.1",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
+    "resend": "^6.41.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

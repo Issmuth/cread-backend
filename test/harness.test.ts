@@ -34,7 +34,7 @@ const reader = (id: string, name: string, readerNo: number) => ({
 describe('test harness (Requirement 38.1)', () => {
   it('applies the Migrations to an in-process PostgreSQL', async () => {
     const { rows } = await test.client.query<{ n: number }>("select count(*)::int as n from pg_tables where schemaname = 'public'");
-    expect(rows[0]?.n).toBe(52);
+    expect(rows[0]?.n).toBe(56);
   });
 
   it('writes and reads typed rows through a transaction, and rolls back on error', async () => {

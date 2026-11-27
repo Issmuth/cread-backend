@@ -82,7 +82,7 @@ Notes for every task:
     - **Validates: Requirements 5.3, 6.6, 31.2**
 
 - [ ] 4. Authentication
-  - [ ] 4.1 Mount Better Auth
+  - [x] 4.1 Mount Better Auth
     - Drizzle adapter, bearer tokens for mobile, email and password (8+ characters), Google ID-token sign-in (Apple rejected with `invalid_input` until the iOS release), magic links, email verification, 60-day renewing sessions
     - An `EmailSender` interface with a Resend implementation (its Node SDK, `RESEND_API_KEY`, a custom sending domain with SPF and DKIM) and a recording stub for tests
     - _Requirements: 6.1, 6.2, 6.3, 6.5_
