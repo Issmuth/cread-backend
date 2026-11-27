@@ -14,5 +14,9 @@ const log = createLogger(config);
 
 process.on('unhandledRejection', (reason) => log.error({ err: reason }, 'unhandled rejection'));
 
-if (config.ROLE === 'api') startServer(config, log);
-else startWorker(config, log);
+if (config.ROLE === 'api') {
+  startServer(config, log).catch((error: unknown) => {
+    log.fatal({ err: error }, 'api failed to start');
+    process.exit(1);
+  });
+} else startWorker(config, log);

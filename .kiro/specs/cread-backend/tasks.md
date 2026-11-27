@@ -42,7 +42,7 @@ Notes for every task:
     - One schema file per area of the design's data model table, with the listed keys and indexes and `pg_trgm` for catalogue search
     - _Requirements: 32.3, 9.4_
 
-  - [ ] 2.2 Generate and apply Migrations
+  - [x] 2.2 Generate and apply Migrations
     - Commit the first Migration; apply pending Migrations at API start-up under a PostgreSQL advisory lock so only one instance migrates
     - _Requirements: 33.5_
 
