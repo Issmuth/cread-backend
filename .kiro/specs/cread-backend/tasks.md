@@ -113,7 +113,7 @@ Notes for every task:
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 7. Catalogue and the Ingest_Tool
-  - [ ] 7.1 Implement the CatalogueRepo service
+  - [x] 7.1 Implement the CatalogueRepo service
     - All eight methods with the orders and Content_Variants of the Reference_Implementation; covers as `url` refs; spines through `makeSpine` with spine `url` refs or Cover_Strips; `bundled` and the current Book_Version URL
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
 

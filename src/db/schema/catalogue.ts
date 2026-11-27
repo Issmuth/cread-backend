@@ -2,7 +2,7 @@
  * The Catalogue and its published Book_Versions (Requirements 9, 10, 11). A book row points at its
  * current version, switched in one transaction by the Ingest_Tool.
  */
-import type { ContentVariant, CoverStrip, DrawerId, Hex } from '@core/domain';
+import type { ContentVariant, CoverStrip, DrawerId, Hex, IndexCard } from '@core/domain';
 import { sql } from 'drizzle-orm';
 import { index, integer, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
 
@@ -29,7 +29,7 @@ export const books = pgTable(
     titleColour: text('title_colour').$type<Hex>().notNull(),
     /** The published Book_Version, or null while only metadata exists. */
     currentVersion: text('current_version'),
-    /** Lower-cased, accent-free title and author for search (Requirement 9.4). */
+    /** The folded title, a newline, then the folded author (`foldForSearch`), for search (Requirement 9.4). */
     searchText: text('search_text').notNull(),
   },
   (t) => [index('books_search_trgm').using('gin', sql`${t.searchText} gin_trgm_ops`)],
@@ -65,12 +65,18 @@ export const featured = pgTable(
   (t) => [primaryKey({ columns: [t.variant, t.week] })],
 );
 
+/**
+ * A drawer's entry: a catalogue book, whose index card is built from its row, or a card the Prototype
+ * prints as it is (the Short stories drawer lists stories with no catalogue book, and its own numbers).
+ */
+export type DrawerEntry = { readonly bookId: string } | { readonly card: IndexCard };
+
 export const drawers = pgTable(
   'drawers',
   {
     id: text('id').$type<DrawerId>().notNull(),
     variant: text('variant').$type<ContentVariant>().notNull(),
-    bookIds: jsonb('book_ids').$type<string[]>().notNull(),
+    entries: jsonb('entries').$type<DrawerEntry[]>().notNull(),
   },
   (t) => [primaryKey({ columns: [t.id, t.variant] })],
 );

@@ -22,6 +22,20 @@
       "when": 1795814064848,
       "tag": "0002_auth_and_reader_numbers",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795816581408,
+      "tag": "0003_drop_drawer_book_ids",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795816582828,
+      "tag": "0004_drawer_entries",
+      "breakpoints": true
     }
   ]
 }

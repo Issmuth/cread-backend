@@ -6,6 +6,7 @@ import type { RateLimiter } from '../api/rateLimit';
 import type { Auth } from '../auth/auth';
 import type { ServiceRegistry } from '../rpc/dispatch';
 import { authService } from './auth';
+import { catalogueService } from './catalogue';
 import { profileService } from './profile';
 
 export interface ServiceDeps {
@@ -17,5 +18,6 @@ export function createServices(deps: ServiceDeps): ServiceRegistry {
   return {
     auth: authService(deps),
     profile: profileService,
+    catalogue: catalogueService,
   };
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "drawers" DROP COLUMN "book_ids";

@@ -1,0 +1,1 @@
+ALTER TABLE "drawers" ADD COLUMN "entries" jsonb NOT NULL;

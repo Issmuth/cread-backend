@@ -1,6 +1,9 @@
-/** Small Database fixtures for service tests: a book row with every required column. */
+/** Small Database fixtures for service tests: books with every required column, versions, friendships. */
+import { eq } from 'drizzle-orm';
+
+import { bookVersions, books } from '../../src/db/schema';
+import { searchTextOf } from '../../src/services/catalogue';
 import type { TestDb } from './db';
-import { books } from '../../src/db/schema';
 
 export async function insertBook(test: TestDb, id: string, overrides: Partial<typeof books.$inferInsert> = {}): Promise<void> {
   await test.db.insert(books).values({
@@ -16,9 +19,21 @@ export async function insertBook(test: TestDb, id: string, overrides: Partial<ty
     spineHeight: 180,
     cloth: '#5a3b2e',
     titleColour: '#f3ead8',
-    searchText: `book ${id} an author`,
     ...overrides,
+    searchText: searchTextOf(overrides.title ?? `Book ${id}`, overrides.author ?? 'An Author'),
   });
+}
+
+/** Publishes a Book_Version row for a book and points the book at it. */
+export async function publishVersion(
+  test: TestDb,
+  bookId: string,
+  version: Partial<typeof bookVersions.$inferInsert> & { hash: string },
+): Promise<void> {
+  await test.db
+    .insert(bookVersions)
+    .values({ bookId, coverUrl: `https://cdn.test/books/${bookId}/${version.hash}/cover.jpg`, publishedAt: 0, ...version });
+  await test.db.update(books).set({ currentVersion: version.hash }).where(eq(books.id, bookId));
 }
 
 /** The friendship row of two readers, lower id first. */
