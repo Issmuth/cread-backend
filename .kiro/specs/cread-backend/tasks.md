@@ -95,7 +95,7 @@ Notes for every task:
     - Sign-up, log-in, wrong password limits, links (expiry, single use, same answer for unknown emails), email change, session revocation
     - _Requirements: 6.1, 6.3, 6.4, 6.5, 6.6_
 
-- [ ] 5. Contract suite and Client_Adapter
+- [x] 5. Contract suite and Client_Adapter
   - [x] 5.1 Write the contract cases for all 22 repositories (in `../cread`)
     - Fill `REPO_CONTRACT_CASES` from the `cread-ui-port` requirements and the Mock_Backend's behaviour, each case from the seed and a pinned clock, and run them against the Mock_Backend in the app's test run
     - _Requirements: 35.1, 35.2_
@@ -109,7 +109,7 @@ Notes for every task:
     - Refused rules reject with the Reference_Implementation's codes; a disagreement is settled by the `cread-ui-port` requirements and the losing side fixed; a submodule pin change merges only with the suite passing
     - _Requirements: 2.5, 5.4, 35.2, 35.3, 38.3_
 
-- [ ] 6. Checkpoint - Foundation, RPC and contract harness
+- [x] 6. Checkpoint - Foundation, RPC and contract harness
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 7. Catalogue and the Ingest_Tool
