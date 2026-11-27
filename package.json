@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "description": "The Cread backend: the HTTP API and worker serving the app's repository contract",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
+    "dev": "tsx watch src/main.ts api",
     "build": "tsup",
-    "start:api": "node dist/server.js",
-    "start:worker": "node dist/worker.js",
+    "start:api": "node --enable-source-maps dist/main.js api",
+    "start:worker": "node --enable-source-maps dist/main.js worker",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -14,18 +14,22 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "ingest": "tsx tools/ingest/main.ts",
-    "prepare": "simple-git-hooks"
+    "prepare": "simple-git-hooks",
+    "core:pin": "tsx tools/core/pin.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "hono": "^4.13.23",
+    "ioredis": "^6.1.0",
+    "pg": "^8.23.1",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
     "eslint": "^10.16.0",
     "prettier": "^3.10.1",
     "simple-git-hooks": "^2.14.0",

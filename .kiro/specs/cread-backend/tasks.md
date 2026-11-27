@@ -31,7 +31,7 @@ Notes for every task:
     - Add a redacting logger (pino) that never prints secrets, tokens or emails
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 33.1_
 
-  - [ ] 1.4 Add entry points, health, version and the Dockerfile
+  - [x] 1.4 Add entry points, health, version and the Dockerfile
     - `server.ts` (Hono on Node), `worker.ts`, `ROLE` switch, `GET /healthz`, `GET /readyz` (Database and Redis), `GET /version` (Shared_Core commit)
     - A multi-stage `Dockerfile` with the submodule included, non-root user, one image for both roles
     - Keep no reader state in process memory, so instances can be added

@@ -1,0 +1,17 @@
+.git
+.kiro
+node_modules
+dist
+coverage
+test
+docs
+tools
+backups
+.env
+.env.*
+vendor/cread/node_modules
+vendor/cread/android
+vendor/cread/ios
+vendor/cread/assets
+vendor/cread/scripts
+vendor/cread/.git

@@ -1,0 +1,18 @@
+/**
+ * The one entry point of the image (Requirements 1.4, 34.1): runs the Cread_API or the Worker by
+ * `ROLE`, or by the first argument (`node dist/main.js api`), which the npm scripts use so they run
+ * the same on Windows and Linux.
+ */
+import { configOrExit } from './config/config';
+import { createLogger } from './config/logger';
+import { startServer } from './server';
+import { startWorker } from './worker';
+
+const role = process.argv[2] ?? process.env.ROLE;
+const config = configOrExit({ ...process.env, ROLE: role });
+const log = createLogger(config);
+
+process.on('unhandledRejection', (reason) => log.error({ err: reason }, 'unhandled rejection'));
+
+if (config.ROLE === 'api') startServer(config, log);
+else startWorker(config, log);
