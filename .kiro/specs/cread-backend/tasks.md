@@ -96,11 +96,11 @@ Notes for every task:
     - _Requirements: 6.1, 6.3, 6.4, 6.5, 6.6_
 
 - [ ] 5. Contract suite and Client_Adapter
-  - [ ] 5.1 Write the contract cases for all 22 repositories (in `../cread`)
+  - [x] 5.1 Write the contract cases for all 22 repositories (in `../cread`)
     - Fill `REPO_CONTRACT_CASES` from the `cread-ui-port` requirements and the Mock_Backend's behaviour, each case from the seed and a pinned clock, and run them against the Mock_Backend in the app's test run
     - _Requirements: 35.1, 35.2_
 
-  - [ ] 5.2 Build the Client_Adapter (in `../cread`)
+  - [x] 5.2 Build the Client_Adapter (in `../cread`)
     - `HttpRepositories` from `REPO_METHODS`, `{ ok, value | error }` decoding to `RepoError`, read retries on `unavailable`, `401` sign-out, `X-Time-Zone` and `X-Cread-Core` headers, Session_Token in `expo-secure-store`
     - _Requirements: 36.1, 36.3_
 
