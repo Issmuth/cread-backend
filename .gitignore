@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+
+# secrets and keys: settings come from the environment (.env.example lists them)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+
+# database dumps and Backups never enter git
+backups/
+*.dump
+*.sql.gz

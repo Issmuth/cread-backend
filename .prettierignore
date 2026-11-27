@@ -1,0 +1,7 @@
+dist/
+node_modules/
+vendor/
+coverage/
+src/db/migrations/
+.kiro/
+package-lock.json

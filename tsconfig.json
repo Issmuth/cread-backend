@@ -1,0 +1,23 @@
+{
+  // Same core flags as the app (cread/tsconfig.json: `strict` on Expo's bundler base), because this
+  // project also type-checks the Shared_Core it imports from vendor/cread. Bundler resolution, since
+  // the app's modules import without file extensions; tsx runs and tsup bundles the code.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "types": ["node"],
+    "strict": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src", "tools", "test", "*.config.ts"],
+  "exclude": ["node_modules", "dist", "vendor"]
+}

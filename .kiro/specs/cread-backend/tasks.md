@@ -14,7 +14,7 @@ Notes for every task:
 ## Tasks
 
 - [ ] 1. Project foundation
-  - [ ] 1.1 Scaffold the TypeScript project
+  - [x] 1.1 Scaffold the TypeScript project
     - Create the folder layout of the design, `package.json` scripts (`dev`, `build`, `start:api`, `start:worker`, `typecheck`, `lint`, `test`, `db:generate`, `db:migrate`, `ingest`), strict `tsconfig.json`, ESLint rules (no `any`, no `@ts-ignore`, no default exports outside entry points) and Vitest
     - Add `.gitignore` for `.env*`, keys, Backups and build output, and keep `.kiro/` tracked
     - Make `typecheck`, `lint` and `test` the pre-commit gate
