@@ -4,7 +4,8 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 /** Files that are entry points or tool configs, where a default export is the convention. */
-const DEFAULT_EXPORT_OK = ['*.config.{js,ts}', 'src/main.ts', 'src/server.ts', 'src/worker.ts'];
+// the uploads edge Worker is a Cloudflare entry point, which the platform reads as the default export
+const DEFAULT_EXPORT_OK = ['*.config.{js,ts}', 'src/main.ts', 'src/server.ts', 'src/worker.ts', 'tools/cdn/uploadsWorker.ts'];
 
 export default defineConfig(
   globalIgnores(['dist/', 'node_modules/', 'vendor/', 'coverage/', 'src/db/migrations/']),

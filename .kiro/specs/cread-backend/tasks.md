@@ -339,7 +339,7 @@ Notes for every task:
     - Report unexpected errors when a DSN is configured; set 30-day log retention, HSTS and HTTPS-only
     - _Requirements: 33.3, 39.1, 39.3_
 
-  - [ ] 18.2 Write the deployment guide
+  - [x] 18.2 Write the deployment guide
     - `docs/deploy.md`: EthioDeploy setup (API and Worker services from the image, PostgreSQL and Redis add-ons, environment variables, domains) and the same on one fallback Host, with the move steps
     - _Requirements: 34.1, 34.2, 34.3, 34.4_
 

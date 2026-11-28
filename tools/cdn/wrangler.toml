@@ -1,0 +1,16 @@
+# The uploads CDN's edge, on the CDN domain's /uploads/* path (the rest of the domain is the public books
+# bucket) (tools/cdn/uploadsWorker.ts; docs/deploy.md). Deploy from this folder with
+#   npx wrangler deploy --env production   (or --env staging)
+# and set the signing key once per environment, the same value as the API's CDN_SIGNING_KEY:
+#   npx wrangler secret put CDN_SIGNING_KEY --env production
+name = "cread-uploads"
+main = "uploadsWorker.ts"
+compatibility_date = "2026-11-01"
+
+[env.production]
+routes = [{ pattern = "cdn.example.com/uploads/*", zone_name = "example.com" }]
+r2_buckets = [{ binding = "UPLOADS", bucket_name = "cread-uploads" }]
+
+[env.staging]
+routes = [{ pattern = "cdn.staging.example.com/uploads/*", zone_name = "example.com" }]
+r2_buckets = [{ binding = "UPLOADS", bucket_name = "cread-staging-uploads" }]
