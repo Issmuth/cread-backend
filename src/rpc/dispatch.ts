@@ -28,6 +28,8 @@ import { findRoute } from './routeTable';
 export interface SessionReader {
   readonly reader: ReaderId;
   readonly timeZone: string;
+  /** The daily goal stored for them (decision I39). */
+  readonly dailyGoal?: number;
 }
 
 /** Resolves a bearer Session_Token; null for a missing, expired or revoked one. Implemented by the Auth_Service. */
@@ -63,6 +65,16 @@ const DEFAULT_ZONE = 'UTC';
 const MAX_ATTEMPTS = 3;
 
 const bodySchema = z.object({ args: z.array(z.unknown()) });
+
+/** The goal before a reader's phone has sent one: the app's default (UI 23.4). */
+export const DEFAULT_DAILY_GOAL = 20;
+
+/** A daily goal the app may send: whole pages from 1 to 500. */
+export function parseDailyGoal(sent: string | undefined): number | undefined {
+  if (sent === undefined || !/^\d{1,3}$/.test(sent)) return undefined;
+  const n = Number(sent);
+  return n >= 1 && n <= 500 ? n : undefined;
+}
 
 /** True for an IANA zone this runtime knows. */
 export function isTimeZone(zone: string): boolean {
@@ -131,6 +143,13 @@ async function dispatch(c: Context, deps: DispatchDeps): Promise<Response> {
 
   const sentZone = c.req.header('x-time-zone');
   const zone = sentZone !== undefined && isTimeZone(sentZone) ? sentZone : (session?.timeZone ?? DEFAULT_ZONE);
+  const storedGoal = session?.dailyGoal ?? DEFAULT_DAILY_GOAL;
+  const dailyGoal = parseDailyGoal(c.req.header('x-daily-goal')) ?? storedGoal;
+  // what changed about the reader's phone, recorded with the call (Requirement 8.2, decision I39)
+  const phoneChanges =
+    session === null
+      ? {}
+      : { ...(zone !== session.timeZone ? { timeZone: zone } : {}), ...(dailyGoal !== storedGoal ? { dailyGoal } : {}) };
 
   let body: unknown;
   try {
@@ -156,6 +175,7 @@ async function dispatch(c: Context, deps: DispatchDeps): Promise<Response> {
     clock: deps.clock,
     reader: session?.reader ?? null,
     zone,
+    dailyGoal,
     request: { header: (name) => c.req.header(name), address: address(c) },
     reply: { header: (name, value) => void replyHeaders.set(name, value) },
     events: { invalidate: (to, areas) => events.push({ readers: [...to], areas: [...areas] }) },
@@ -177,14 +197,14 @@ async function dispatch(c: Context, deps: DispatchDeps): Promise<Response> {
     if (typeof entry === 'function') {
       value = await inTransaction(deps.db, async (tx) => {
         reset();
-        if (session !== null && zone !== session.timeZone) {
-          await tx.update(readers).set({ timeZone: zone }).where(eq(readers.id, session.reader));
+        if (session !== null && Object.keys(phoneChanges).length > 0) {
+          await tx.update(readers).set(phoneChanges).where(eq(readers.id, session.reader));
         }
         return invoke(entry({ ...shared(), tx }));
       });
     } else {
-      if (session !== null && zone !== session.timeZone) {
-        await deps.db.update(readers).set({ timeZone: zone }).where(eq(readers.id, session.reader));
+      if (session !== null && Object.keys(phoneChanges).length > 0) {
+        await deps.db.update(readers).set(phoneChanges).where(eq(readers.id, session.reader));
       }
       const ctx: PlainContext = { ...shared(), db: deps.db };
       value = await invoke(entry.outsideTransaction(ctx));

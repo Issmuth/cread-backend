@@ -28,6 +28,8 @@ export const readers = pgTable(
     avatar: jsonb('avatar').$type<ReaderAvatar>().notNull(),
     timeZone: text('time_zone').notNull(),
     onboardingDone: boolean('onboarding_done').notNull().default(false),
+    /** Pages a day that light the day (UI 23.4), sent by the app in `X-Daily-Goal` (decision I39). */
+    dailyGoal: integer('daily_goal').notNull().default(20),
     /** An email change awaiting confirmation from the new address (Requirement 6.4). */
     pendingEmail: text('pending_email'),
     createdAt: instant('created_at').notNull(),

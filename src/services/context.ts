@@ -72,6 +72,8 @@ export interface ServiceContext {
   readonly reader: ReaderId | null;
   /** The reader's Reader_Time_Zone (Requirement 8.2). */
   readonly zone: string;
+  /** Pages a day that light the day (UI 23.4; decision I39). */
+  readonly dailyGoal: number;
   readonly events: EventSink;
   readonly jobs: JobSink;
 }

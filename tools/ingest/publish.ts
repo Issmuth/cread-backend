@@ -6,11 +6,13 @@
  */
 import { createHash } from 'node:crypto';
 
-import type { BundledBook, CoverStrip, Hex } from '@core/domain';
-import { eq } from 'drizzle-orm';
+import { PARAGRAPH_SEPARATOR, type BundledBook, type Checkpoint, type CoverStrip, type Hex } from '@core/domain';
+import { makeQuestions } from '@core/engines/checkpoints';
+import { locate } from '@core/engines/pagination';
+import { and, eq, notInArray } from 'drizzle-orm';
 
 import type { Db } from '../../src/db/client';
-import { bookVersions, books } from '../../src/db/schema';
+import { bookVersions, books, checkpoints } from '../../src/db/schema';
 import { searchTextOf } from '../../src/services/catalogue';
 import { IMMUTABLE, type ObjectStore } from '../../src/storage/objectStore';
 
@@ -80,6 +82,24 @@ function metaRow(meta: BookMeta) {
 const sameMeta = (row: Record<string, unknown>, next: ReturnType<typeof metaRow>) =>
   (Object.keys(next) as (keyof typeof next)[]).every((k) => row[k] === next[k]);
 
+/** The first and last Canonical_Page of each chapter, as the Reference_Implementation reads them (UI 45.1). */
+export function chapterPages(text: BundledBook): { from: number; to: number }[] {
+  const pages = text.canonicalOffsets.length - 1;
+  const chapters = text.headings.filter((h) => h.level === 'chapter');
+  return chapters.map((heading, i) => {
+    const from = locate(text.canonicalOffsets, heading.offset);
+    const next = chapters[i + 1];
+    return { from, to: next ? Math.max(from, locate(text.canonicalOffsets, next.offset) - 1) : pages };
+  });
+}
+
+/** The text's automatic Checkpoints from the Shared_Core's Checkpoint_Engine, in page order. */
+export function automaticCheckpoints(text: BundledBook): Checkpoint[] {
+  return makeQuestions({ id: text.id, text: text.paragraphs.join(PARAGRAPH_SEPARATOR), canonicalOffsets: text.canonicalOffsets }).map(
+    (q) => q.checkpoint,
+  );
+}
+
 export interface PublishDeps {
   readonly db: Db;
   readonly store: ObjectStore;
@@ -123,6 +143,7 @@ export async function publishBook({ db, store, cdnBase, now }: PublishDeps, buil
         coverUrl: url('cover.jpg'),
         spineUrl: build.spine === undefined ? null : url('spine.jpg'),
         strip: build.strip ?? null,
+        chapters: build.text === undefined ? null : chapterPages(build.text),
         publishedAt: now(),
       })
       .onConflictDoNothing();
@@ -130,6 +151,33 @@ export async function publishBook({ db, store, cdnBase, now }: PublishDeps, buil
       .update(books)
       .set({ ...meta, currentVersion: hash })
       .where(eq(books.id, build.meta.id));
+    // the text's own Checkpoints follow it; answers keep their ids where a question stays (`{book}:auto:{k}`)
+    const auto = build.text === undefined ? [] : automaticCheckpoints(build.text);
+    const ids = auto.map((c) => c.id);
+    await tx
+      .delete(checkpoints)
+      .where(
+        and(
+          eq(checkpoints.bookId, build.meta.id),
+          eq(checkpoints.automatic, true),
+          ...(ids.length > 0 ? [notInArray(checkpoints.id, ids)] : []),
+        ),
+      );
+    for (const c of auto) {
+      const row = {
+        bookId: c.bookId,
+        page: c.page,
+        question: c.question,
+        answers: c.answers,
+        rightIndex: c.rightIndex,
+        explanation: c.explanation,
+        answerPage: c.answerPage,
+      };
+      await tx
+        .insert(checkpoints)
+        .values({ id: c.id, ...row, automatic: true, createdAt: now() })
+        .onConflictDoUpdate({ target: checkpoints.id, set: row });
+    }
   });
   return { status: 'published', hash };
 }

@@ -58,6 +58,8 @@ export const checkpoints = pgTable(
     /** The race a written Checkpoint belongs to; null for an automatic one. */
     race: id('race').references(() => races.id, { onDelete: 'cascade' }),
     setBy: id('set_by').references(() => readers.id, { onDelete: 'set null' }),
+    /** Made by the Checkpoint_Engine at publish (`{book}:auto:{k}`), not written by a reader. */
+    automatic: boolean('automatic').notNull().default(false),
     question: text('question').notNull(),
     answers: jsonb('answers').$type<[string, string, string]>().notNull(),
     /** Never sent to a reader who has not passed it (Requirement 15.2). */

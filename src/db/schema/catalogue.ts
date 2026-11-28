@@ -48,6 +48,8 @@ export const bookVersions = pgTable(
     coverUrl: text('cover_url').notNull(),
     spineUrl: text('spine_url'),
     strip: jsonb('strip').$type<CoverStrip>(),
+    /** The first and last Canonical_Page of each chapter of the text, in order (UI 45.1). */
+    chapters: jsonb('chapters').$type<{ from: number; to: number }[]>(),
     publishedAt: instant('published_at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.bookId, t.hash] })],

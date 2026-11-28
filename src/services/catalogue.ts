@@ -138,19 +138,22 @@ export async function loadBooks(q: Executor, ids: readonly BookId[]): Promise<Ca
 }
 
 async function shelfState(q: Executor, reader: ReaderId, id: BookId): Promise<BookShelfState> {
-  const [entry] = await q
-    .select({ shelf: shelfEntries.shelf })
-    .from(shelfEntries)
-    .where(and(eq(shelfEntries.reader, reader), eq(shelfEntries.bookId, id)));
+  const shelves = new Set(
+    (
+      await q
+        .select({ shelf: shelfEntries.shelf })
+        .from(shelfEntries)
+        .where(and(eq(shelfEntries.reader, reader), eq(shelfEntries.bookId, id)))
+    ).map((r) => r.shelf),
+  );
   const [state] = await q
     .select({ furthestPage: readingStates.furthestPage, finishedOn: readingStates.finishedOn })
     .from(readingStates)
     .where(and(eq(readingStates.reader, reader), eq(readingStates.bookId, id)));
-  if (entry?.shelf === 'reading') return { kind: 'reading', page: state?.furthestPage ?? 0 };
-  if (entry?.shelf === 'finished' || (entry === undefined && state?.finishedOn != null)) {
-    return { kind: 'finished', finishedOn: state?.finishedOn ?? '' };
-  }
-  if (entry?.shelf === 'upNext') return { kind: 'upNext' };
+  // Reading first, then Finished, then Up next, as the Reference_Implementation decides
+  if (shelves.has('reading')) return { kind: 'reading', page: state?.furthestPage ?? 0 };
+  if (shelves.has('finished')) return { kind: 'finished', finishedOn: state?.finishedOn ?? '' };
+  if (shelves.has('upNext')) return { kind: 'upNext' };
   return { kind: 'catalogue' };
 }
 

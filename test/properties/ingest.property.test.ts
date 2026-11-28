@@ -45,7 +45,13 @@ const buildArb: fc.Arbitrary<BookBuild> = fc
     { requiredKeys: ['paragraphs', 'cover', 'withText'] },
   )
   .map(({ paragraphs, cover, spine, withText }) => {
-    const text: BundledBook = { id: META.id, gutenbergId: 1, paragraphs, headings: [], canonicalOffsets: [0, 1, 2, 3] };
+    const text: BundledBook = {
+      id: META.id,
+      gutenbergId: 1,
+      paragraphs,
+      headings: [],
+      canonicalOffsets: [0, paragraphs.join('\n').length],
+    };
     return {
       meta: META,
       cover: Buffer.from(cover),

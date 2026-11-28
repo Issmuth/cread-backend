@@ -1,10 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import type { BundledBook } from '@core/domain';
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { mountBookText } from '../../src/api/books';
-import { bookVersions, books } from '../../src/db/schema';
+import { bookVersions, books, checkpoints } from '../../src/db/schema';
 import { IMMUTABLE, memoryObjectStore } from '../../src/storage/objectStore';
 import { buildHash, publishBook, type BookBuild, type PublishDeps } from '../../tools/ingest/publish';
 import { testApi, type TestApi } from '../support/api';
@@ -17,7 +20,7 @@ const TEXT: BundledBook = {
   gutenbergId: 1063,
   paragraphs: ['The thousand injuries of Fortunato.'],
   headings: [],
-  canonicalOffsets: [0, 36],
+  canonicalOffsets: [0, 'The thousand injuries of Fortunato.'.length],
 };
 
 const build = (overrides: Partial<BookBuild> = {}): BookBuild => ({
@@ -121,6 +124,22 @@ describe('publishing Book_Versions (Requirements 10.4, 10.5, 11.1)', () => {
     await expect(publishBook(deps, build({ cover: Buffer.from('cover-v2') }))).rejects.toThrow('R2 is down');
     expect((await current())?.v).toBe(first.hash);
     expect(await test.db.select().from(bookVersions)).toHaveLength(1);
+  });
+});
+
+describe('the text’s chapters and automatic Checkpoints (UI 41.1, 45.1)', () => {
+  it('stores them with the version and keeps the Checkpoint ids on a re-publish', async () => {
+    const crime = JSON.parse(readFileSync(resolve(process.cwd(), 'vendor/cread/src/books/generated/crime.json'), 'utf8')) as BundledBook;
+    const real = build({ text: crime, meta: { ...build().meta, id: 'crime', pages: 430 } });
+    await publishBook(deps, real);
+    const [version] = await test.db.select({ chapters: bookVersions.chapters }).from(bookVersions);
+    expect(version?.chapters?.length).toBeGreaterThan(30);
+    expect(version?.chapters?.[0]?.from).toBeGreaterThanOrEqual(1);
+    const auto = await test.db.select({ id: checkpoints.id, page: checkpoints.page }).from(checkpoints);
+    expect(auto.length).toBeGreaterThan(15);
+    expect(auto.every((c) => c.id.startsWith('crime:auto:'))).toBe(true);
+    await publishBook(deps, { ...real, cover: Buffer.from('cover-v2') });
+    expect((await test.db.select({ id: checkpoints.id }).from(checkpoints)).map((c) => c.id).sort()).toEqual(auto.map((c) => c.id).sort());
   });
 });
 

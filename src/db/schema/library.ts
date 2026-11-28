@@ -15,17 +15,28 @@ const book = () =>
     .notNull()
     .references(() => books.id);
 
+export type ShelfVariant = 'all' | 'day' | 'night';
+
 export const shelfEntries = pgTable(
   'shelf_entries',
   {
     reader: reader(),
     bookId: book(),
     shelf: text('shelf').$type<ShelfName>().notNull(),
+    /**
+     * Up next is a list per Content_Variant (`day`, `night`); Reading and Finished use `all`. A book may
+     * stand on Reading and Finished at once (UI 25.7).
+     */
+    variant: text('variant').$type<ShelfVariant>().notNull().default('all'),
     /** Order on the shelf, lowest first. */
     position: integer('position').notNull(),
     addedAt: instant('added_at').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.reader, t.bookId] }), index('shelf_entries_reader_shelf').on(t.reader, t.shelf, t.position)],
+  (t) => [
+    primaryKey({ columns: [t.reader, t.shelf, t.variant, t.bookId] }),
+    index('shelf_entries_reader_shelf').on(t.reader, t.shelf, t.variant, t.position),
+    index('shelf_entries_book').on(t.bookId),
+  ],
 );
 
 export const readingStates = pgTable(

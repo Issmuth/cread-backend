@@ -26,6 +26,7 @@ export interface TestContextOptions {
   reader?: ReaderId | null;
   zone?: string;
   now?: number;
+  dailyGoal?: number;
   /** Request headers the service may read (lower-case names). */
   headers?: Record<string, string>;
   address?: string;
@@ -42,6 +43,7 @@ export function testContext(tx: Tx | Db, options: TestContextOptions = {}): Test
     clock: pinnedClock(options.now ?? DEMO_NOW),
     reader: options.reader === undefined ? 'reader-1' : options.reader,
     zone: options.zone ?? DEMO_ZONE,
+    dailyGoal: options.dailyGoal ?? 20,
     events: { invalidate: (readers, areas) => events.push({ readers: [...readers], areas: [...areas] }) },
     jobs: { enqueue: (job) => jobs.push(job) },
     request: { header: (name) => sent[name.toLowerCase()], address: options.address ?? '203.0.113.7' },
