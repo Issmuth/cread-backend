@@ -141,7 +141,7 @@ Notes for every task:
     - **Property 15: Positions survive re-ingest**
     - **Validates: Requirements 11.4**
 
-- [ ] 8. Reading, streaks and XP
+- [x] 8. Reading, streaks and XP
   - [x] 8.1 Implement the ShelfRepo service
     - Library shelves, Up next, add to Reading (and the club's book on joining), mark finished
     - _Requirements: 12.1, 12.5_
@@ -154,19 +154,19 @@ Notes for every task:
     - Streak_Engine over stored days, Freeze purchase and spend with the Reference_Implementation's codes, Friend_Streak; `closeReaderDay` shared by the Worker and the first call of a day
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 8.5, 30.4_
 
-  - [ ]* 8.4 Write property test for page turns
+  - [x]* 8.4 Write property test for page turns
     - **Property 4: Page turns count once**
     - **Validates: Requirements 12.2, 12.3**
 
-  - [ ]* 8.5 Write property test for local days
+  - [x]* 8.5 Write property test for local days
     - **Property 5: Local days follow the reader's zone**
     - **Validates: Requirements 8.3, 13.3**
 
-  - [ ]* 8.6 Write property test for streak parity
+  - [x]* 8.6 Write property test for streak parity
     - **Property 6: Streak parity with the engine**
     - **Validates: Requirements 13.1, 13.4**
 
-  - [ ]* 8.7 Write property test for freezes
+  - [x]* 8.7 Write property test for freezes
     - **Property 7: Freezes never overdraw**
     - **Validates: Requirements 13.2**
 
