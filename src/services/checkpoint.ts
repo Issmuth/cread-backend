@@ -38,10 +38,12 @@ import { requireBook } from '../db/queries/shelves';
 import { addXp } from '../db/queries/xp';
 import { checkpointAnswers, checkpoints, readingStates } from '../db/schema';
 import { RepoError } from '../rpc/errors';
+import { writeRereading } from '../rules/feed';
 import type { BookTextLoader } from '../storage/bookText';
 import { newId } from '../shared/ids';
 import type { ServiceContext } from './context';
 import { requireReader } from './profile';
+import { localDay } from './zone';
 
 /** The longest passage the Write_Screen offers, in Canonical_Pages (UI 44.2). */
 export const PASSAGE_PAGES = 5;
@@ -137,6 +139,8 @@ export function checkpointService(deps: CheckpointServiceDeps) {
               .set({ misses: sql`${checkpointAnswers.misses} + 1` })
               .where(and(eq(checkpointAnswers.checkpoint, id), eq(checkpointAnswers.reader, me)));
           }
+          // a miss sends the reader back to reread, which their friends see (Requirement 20.2)
+          await writeRereading(q, me, id, c.page, ctx.clock.now(), localDay(ctx.clock.now(), ctx.zone));
           return { right: false, answerPage: c.answerPage };
         }
         if (row?.passedAt != null) return { right: true, xp: 0 };

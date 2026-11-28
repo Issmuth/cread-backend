@@ -20,7 +20,7 @@ import type {
   TodaySummary,
 } from '@core/domain';
 import { daysBetween } from '@core/engines/calendarDay';
-import { recordPagesRead } from '@core/engines/streak';
+import { currentStreak, recordPagesRead } from '@core/engines/streak';
 import { and, asc, desc, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 
 import { bookCheckpoints, standingIn } from '../db/queries/checkpoints';
@@ -45,6 +45,7 @@ import {
   shelfEntries,
 } from '../db/schema';
 import { RepoError } from '../rpc/errors';
+import { writeTurnEvents } from '../rules/feed';
 import type { ServiceContext } from './context';
 import { requireReader } from './profile';
 import { localDay, toWall } from './zone';
@@ -153,9 +154,20 @@ export function readingService(ctx: ServiceContext): Repositories['reading'] {
         const before = await loadStreakState(q, me);
         const after = recordPagesRead(before, await pagesOn(q, me, day), ctx.dailyGoal, toWall(now, ctx.zone));
         await saveStreakState(q, me, before, after);
+        // parts finished and streak milestones go to friends' feeds (Requirement 20.2)
+        const wrote = await writeTurnEvents(q, me, {
+          bookId,
+          before: locked?.furthest ?? 0,
+          after: canonicalPage,
+          streakBefore: currentStreak(before.lit, before.frozen, day),
+          streakAfter: currentStreak(after.lit, after.frozen, day),
+          at: now,
+          day,
+        });
         const friends = await friendIds(q, me);
         ctx.events.invalidate([me], ['reading', 'streak', 'quest', 'race', 'league', 'profile', 'seal']);
-        if (friends.length > 0) ctx.events.invalidate(friends, ['reading', 'race', 'quest', 'friend']);
+        if (friends.length > 0)
+          ctx.events.invalidate(friends, ['reading', 'race', 'quest', 'friend', ...(wrote > 0 ? (['feed'] as const) : [])]);
       } else {
         await q
           .update(readingStates)

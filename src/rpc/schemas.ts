@@ -218,7 +218,7 @@ export const SCHEMAS = {
     createInviteLink: z.tuple([]),
   },
   feed: {
-    list: z.tuple([z.number().int().min(1).max(100).optional()]),
+    list: z.tuple([z.number().int().min(0).max(100).optional()]),
     setKudos: z.tuple([id, z.boolean()]),
     nudge: z.tuple([z.object({ to: id, bookId: id.optional() })]),
   },

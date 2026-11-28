@@ -83,9 +83,9 @@ const sameMeta = (row: Record<string, unknown>, next: ReturnType<typeof metaRow>
   (Object.keys(next) as (keyof typeof next)[]).every((k) => row[k] === next[k]);
 
 /** The first and last Canonical_Page of each chapter, as the Reference_Implementation reads them (UI 45.1). */
-export function chapterPages(text: BundledBook): { from: number; to: number }[] {
+export function chapterPages(text: BundledBook, level: 'chapter' | 'part' = 'chapter'): { from: number; to: number }[] {
   const pages = text.canonicalOffsets.length - 1;
-  const chapters = text.headings.filter((h) => h.level === 'chapter');
+  const chapters = text.headings.filter((h) => h.level === level);
   return chapters.map((heading, i) => {
     const from = locate(text.canonicalOffsets, heading.offset);
     const next = chapters[i + 1];
@@ -144,6 +144,7 @@ export async function publishBook({ db, store, cdnBase, now }: PublishDeps, buil
         spineUrl: build.spine === undefined ? null : url('spine.jpg'),
         strip: build.strip ?? null,
         chapters: build.text === undefined ? null : chapterPages(build.text),
+        parts: build.text === undefined ? null : chapterPages(build.text, 'part'),
         publishedAt: now(),
       })
       .onConflictDoNothing();

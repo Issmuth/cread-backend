@@ -200,7 +200,7 @@ Notes for every task:
     - Friends with status lines, requests, profiles with live streak stamps, suggestions, reader search, remove, report to the Moderation_Queue, block and unblock with their effects, invite links
     - _Requirements: 20.1, 20.3, 20.5, 20.6, 31.1_
 
-  - [ ] 10.2 Implement the FeedRepo service and the feed writer
+  - [x] 10.2 Implement the FeedRepo service and the feed writer
     - Feed_Items from real events for friends and club mates, idempotent kudos, nudges once per day with Inbox_Item and push
     - _Requirements: 20.2, 20.4_
 

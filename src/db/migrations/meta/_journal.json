@@ -71,6 +71,13 @@
       "when": 1795833733429,
       "tag": "0009_seal_defs",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795834811968,
+      "tag": "0010_version_parts",
+      "breakpoints": true
     }
   ]
 }

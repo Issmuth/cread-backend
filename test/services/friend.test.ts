@@ -143,18 +143,16 @@ describe('friends and profiles (UI 55.1, 61.1)', () => {
   it('suggests club mates, then the reader’s league, never a friend', async () => {
     await test.db.insert(friendships).values(friendshipRow(id.ada ?? '', id.di ?? '', DEMO_NOW));
     await insertBook(test, 'dracula');
-    await test.db
-      .insert(clubs)
-      .values({
-        id: 'club-1',
-        name: 'Night Shift',
-        bookId: 'dracula',
-        week: 'Chapters 1 to 4',
-        due: { kind: 'note', text: '' },
-        founder: id.bo,
-        openToAnyone: false,
-        createdAt: DEMO_NOW,
-      });
+    await test.db.insert(clubs).values({
+      id: 'club-1',
+      name: 'Night Shift',
+      bookId: 'dracula',
+      week: 'Chapters 1 to 4',
+      due: { kind: 'note', text: '' },
+      founder: id.bo,
+      openToAnyone: false,
+      createdAt: DEMO_NOW,
+    });
     await test.db
       .insert(clubMembers)
       .values([id.ada, id.cy, id.di].map((reader) => ({ club: 'club-1', reader: reader ?? '', joinedAt: DEMO_NOW })));
