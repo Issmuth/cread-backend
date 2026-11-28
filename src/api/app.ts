@@ -50,6 +50,13 @@ export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
   const timeoutMs = deps.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
 
+  // the time spent in the API, for the smoke load test's budget "measured at the server" (Requirement 32.1)
+  app.use('*', async (c, next) => {
+    const start = performance.now();
+    await next();
+    c.header('Server-Timing', `app;dur=${(performance.now() - start).toFixed(1)}`);
+  });
+
   if (deps.httpsOnly === true)
     app.use('*', async (c, next) => {
       const plain = c.req.header('x-forwarded-proto')?.split(',')[0]?.trim() === 'http';

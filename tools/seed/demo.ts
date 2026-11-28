@@ -1,5 +1,5 @@
 /**
- * `npm run seed:demo` (or `-- --reset`): loads the Demo_Seed into the Staging Database (Requirement 37.1;
+ * `npm run seed:demo` (or `-- --reset`, and `--load-readers=50` for the smoke load test's accounts): loads the Demo_Seed into the Staging Database (Requirement 37.1;
  * decision I72). The catalogue is imported first with `npm run ingest -- --all`. The Seed_Data graph is
  * the app's own (`vendor/cread/scripts/generated/demo-seed.json`); the sample account is
  * `corvid@mail.example`. Refused in production. No email is sent.
@@ -18,7 +18,7 @@ import { createLogger } from '../../src/config/logger';
 import { createDb } from '../../src/db/client';
 import { migrateUnderLock } from '../../src/db/migrate';
 import { DEMO_ACCOUNT, type DemoGraph } from '../../src/seed/demoSeed';
-import { DemoLoadRefused, loadDemoSeed } from '../../src/seed/loadDemo';
+import { addLoadReaders, DemoLoadRefused, loadDemoSeed } from '../../src/seed/loadDemo';
 import { systemClock } from '../../src/services/clock';
 import { FEATURED_SINCE } from '../ingest/catalogue';
 
@@ -49,7 +49,10 @@ async function main(): Promise<number> {
       reset: process.argv.includes('--reset'),
       firstHuntWeek: FEATURED_SINCE,
     });
-    log.info({ account: 'the sample account', readerNo: DEMO_ACCOUNT.readerNo }, 'seed:demo: loaded; pin the clock with POST /dev/clock');
+    const loadArg = process.argv.find((a) => a.startsWith('--load-readers='));
+    const loadReaders = loadArg === undefined ? 0 : Number(loadArg.split('=')[1]);
+    if (loadReaders > 0) await addLoadReaders(db, auth, loadReaders, env.data.ENVIRONMENT);
+    log.info({ readerNo: DEMO_ACCOUNT.readerNo, loadReaders }, 'seed:demo: loaded; pin the clock with POST /dev/clock');
     return 0;
   } catch (error) {
     if (error instanceof DemoLoadRefused) {

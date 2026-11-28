@@ -70,6 +70,11 @@ describe('HTTPS only (Requirement 39.1, decision I73)', () => {
     expect((await app.request('http://api.example/healthz', { headers: plain })).status).toBe(200);
   });
 
+  it('tells the time spent in the API in Server-Timing', async () => {
+    const res = await createApp({ probes: {}, version }).request('http://localhost/version');
+    expect(res.headers.get('server-timing')).toMatch(/^app;dur=\d+\.\d$/);
+  });
+
   it('leaves development alone', async () => {
     const dev = createApp({ probes: {}, version });
     const res = await dev.request('http://localhost/version', { headers: plain });

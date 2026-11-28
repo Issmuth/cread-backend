@@ -15,3 +15,4 @@ coverage/
 backups/
 *.dump
 *.sql.gz
+dist-tools/

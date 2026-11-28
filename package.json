@@ -14,8 +14,10 @@
     "test:contract": "vitest run test/contract",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "ingest": "tsx tools/ingest/main.ts",
-    "seed:demo": "tsx tools/seed/demo.ts",
+    "build:tools": "tsup --config tsup.tools.config.ts",
+    "ingest": "npm run build:tools --silent && node --enable-source-maps dist-tools/ingest.js",
+    "seed:demo": "npm run build:tools --silent && node --enable-source-maps dist-tools/seed-demo.js",
+    "loadtest": "npm run build:tools --silent && node --enable-source-maps dist-tools/loadtest.js",
     "prepare": "simple-git-hooks",
     "core:pin": "tsx tools/core/pin.ts",
     "backup:decrypt": "tsx tools/backup/decrypt.ts"

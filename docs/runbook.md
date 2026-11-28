@@ -52,6 +52,26 @@ changes, as the table says.
 
 A leaked secret is rotated at once, production first.
 
+## Smoke load test (Requirements 32.1, 38.4; decision I75)
+
+Before each release, against Staging:
+
+1. Once per Staging database, add the load-test readers: `npm run seed:demo -- --reset --load-readers=50`
+   (with Staging's variables). They are `load-01@loadtest.invalid` and on, and get no email.
+2. Run `npm run loadtest -- --url=https://api.staging.example.com --rps=200 --seconds=60`.
+3. It prints the server-side p50, p95 and p99, each call's p95, and failures by call and status, and
+   exits 1 over the budget (95 % within 150 ms, 99 % within 400 ms) or above 1 % failed calls.
+4. Signing the 50 readers in counts against the per-address limit (60 a minute), so wait a minute
+   between runs from one machine.
+
+| Date       | Where                                                                 | Rate           | p95   | p99   | Failed | Result                                                            |
+| ---------- | --------------------------------------------------------------------- | -------------- | ----- | ----- | ------ | ----------------------------------------------------------------- |
+| 2026-11-28 | Local: one API process on a laptop, PostgreSQL 16 and Redis in Docker | 150/s for 20 s | 19 ms | 23 ms | 0      | Within budget                                                     |
+| 2026-11-28 | Same                                                                  | 200/s for 30 s | 1.6 s | 1.7 s | 0      | Over: the one process saturates a core (about 5 ms of CPU a call) |
+
+Staging on the Host is the run that counts. If one API instance misses the budget there, run two: the
+API keeps no reader state, so instances add without other changes.
+
 ## A failed job
 
 Failed jobs stay in the queue after their fifth attempt (decision I66) and are reported to the error

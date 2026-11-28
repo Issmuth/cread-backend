@@ -3,7 +3,7 @@
  * cleared and the app's Seed_Data graph is written over the imported catalogue, with the sample account
  * `corvid@mail.example`. Refused in production, and refused over existing readers unless asked to reset.
  */
-import { count, sql } from 'drizzle-orm';
+import { count, eq, sql } from 'drizzle-orm';
 
 import type { Auth } from '../auth/auth';
 import type { Db } from '../db/client';
@@ -47,6 +47,20 @@ export async function clearReaders(db: Db, firstHuntWeek: string): Promise<void>
     if (tables.length > 0) await tx.execute(sql.raw(`truncate ${tables.map((t) => `"${t}"`).join(', ')} restart identity cascade`));
     await tx.execute(sql`delete from hunts where week <> ${firstHuntWeek}`);
   });
+}
+
+/** The smoke load test's readers (Requirement 38.4): `load-01@loadtest.invalid` and on, never mailed. */
+export const LOAD_PASSWORD = 'loadtest-reader';
+export const loadEmail = (n: number): string => `load-${String(n).padStart(2, '0')}@loadtest.invalid`;
+
+/** Adds `n` onboarded accounts for the smoke load test, beside the Demo_Seed; refused in production. */
+export async function addLoadReaders(db: Db, auth: Auth, n: number, environment: string): Promise<void> {
+  if (environment === 'production') throw new DemoLoadRefused('Load-test readers are never added to production');
+  for (let i = 1; i <= n; i++) {
+    const name = `load_reader_${String(i).padStart(2, '0')}`;
+    const { user } = await auth.api.signUpEmail({ body: { email: loadEmail(i), password: LOAD_PASSWORD, name } });
+    await db.update(readers).set({ name, nameLower: name, onboardingDone: true }).where(eq(readers.userId, user.id));
+  }
 }
 
 export async function loadDemoSeed(db: Db, auth: Auth, graph: DemoGraph, options: LoadOptions): Promise<SeededIds> {

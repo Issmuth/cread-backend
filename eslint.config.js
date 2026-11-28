@@ -8,7 +8,7 @@ import tseslint from 'typescript-eslint';
 const DEFAULT_EXPORT_OK = ['*.config.{js,ts}', 'src/main.ts', 'src/server.ts', 'src/worker.ts', 'tools/cdn/uploadsWorker.ts'];
 
 export default defineConfig(
-  globalIgnores(['dist/', 'node_modules/', 'vendor/', 'coverage/', 'src/db/migrations/']),
+  globalIgnores(['dist/', 'dist-tools/', 'node_modules/', 'vendor/', 'coverage/', 'src/db/migrations/']),
   js.configs.recommended,
   tseslint.configs.strict,
   {
