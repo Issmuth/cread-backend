@@ -170,7 +170,7 @@ Notes for every task:
     - **Property 7: Freezes never overdraw**
     - **Validates: Requirements 13.2**
 
-- [ ] 9. Leagues, races, checkpoints, quests and seals
+- [x] 9. Leagues, races, checkpoints, quests and seals
   - [x] 9.1 Implement the LeagueRepo service and the week-close rule
     - Cohorts of up to 30 by time zone, XP from pages and Checkpoints, ranking, the move rule (top 10 with XP up, 26 and below down), XP reset, last-week card, Inbox_Items, re-forming
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 8.4_
@@ -187,11 +187,11 @@ Notes for every task:
     - Daily, together and monthly quests from the page log; the weekly hunt and found lines; the 24 seals with pressed dates, Inbox_Items and Feed_Items
     - _Requirements: 16.1, 16.2, 24.1, 24.2_
 
-  - [ ]* 9.5 Write property test for the week close
+  - [x]* 9.5 Write property test for the week close
     - **Property 8: Week close keeps cohorts whole and fair**
     - **Validates: Requirements 14.3, 14.5, 30.2**
 
-  - [ ]* 9.6 Write property test for checkpoint secrecy
+  - [x]* 9.6 Write property test for checkpoint secrecy
     - **Property 9: No answer before passing**
     - **Validates: Requirements 15.1, 15.2**
 
