@@ -11,6 +11,7 @@ import { and, count, eq, lte, ne, sum } from 'drizzle-orm';
 import type { Repositories } from '@core/data/repositories';
 import { RepoError } from '../rpc/errors';
 import { leagueStanding } from '../db/queries/league';
+import { friendService } from './friend';
 import { friendIds } from '../db/queries/social';
 import { loadStreakState, type Executor } from '../db/queries/streak';
 import { checkpointAnswers, pageLog, readers, savedWords, shelfEntries } from '../db/schema';
@@ -126,8 +127,7 @@ export function profileService(ctx: ServiceContext): Repositories['profile'] {
         checkpointsPassedPct: met === 0 ? 0 : Math.round((100 * (checkpoints[0]?.passed ?? 0)) / met),
         friends: friends.length,
         wordsDueToday: due[0]?.n ?? 0,
-        // friend suggestions are computed by the FriendRepo service (task 10.1), which fills this in
-        suggestions: 0,
+        suggestions: (await friendService(ctx).suggestions()).length,
       };
     },
   };

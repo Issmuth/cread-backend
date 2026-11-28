@@ -12,9 +12,10 @@ import type { ReaderId } from '@core/domain';
 import { Hono } from 'hono';
 
 import { redisRateLimiter } from '../../src/api/rateLimit';
-import { createAuth, type Auth } from '../../src/auth/auth';
+import { createAuth, sessionReader, type Auth } from '../../src/auth/auth';
 import { recordingSender } from '../../src/auth/email';
 import { mountAuth } from '../../src/auth/routes';
+import { mountInvites } from '../../src/api/invites';
 import { createLogger } from '../../src/config/logger';
 import { mountRpc } from '../../src/rpc/dispatch';
 import { pinnedClock, type PinnedClock } from '../../src/services/clock';
@@ -70,14 +71,17 @@ export function testApi(test: TestDb): TestApi {
   const enqueued: JobRequest[] = [];
   const app = new Hono();
   mountAuth(app, auth, log);
+  mountInvites(app, {
+    db: test.db,
+    clock,
+    authenticate: sessionReader(auth, test.db),
+    events: { publish: async (readers, areas) => void published.push({ readers, areas }) },
+  });
   mountRpc(app, {
     db: test.db,
     clock,
     log,
-    authenticate: async (token) => {
-      const { sessionReader } = await import('../../src/auth/auth');
-      return sessionReader(auth, test.db)(token);
-    },
+    authenticate: sessionReader(auth, test.db),
     limiter,
     services: createServices({ auth, limiter, texts: vendoredBookTexts }),
     events: { publish: async (readers, areas) => void published.push({ readers, areas }) },

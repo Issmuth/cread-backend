@@ -9,6 +9,7 @@ import type { ServiceRegistry } from '../rpc/dispatch';
 import { authService } from './auth';
 import { catalogueService } from './catalogue';
 import { checkpointService } from './checkpoint';
+import { friendService } from './friend';
 import { inboxService } from './inbox';
 import { leagueService } from './league';
 import { profileService } from './profile';
@@ -40,6 +41,7 @@ export function createServices(deps: ServiceDeps): ServiceRegistry {
     seal: sealService,
     inbox: inboxService,
     settings: settingsService,
+    friend: friendService,
     checkpoint: checkpointService(deps),
   };
 }

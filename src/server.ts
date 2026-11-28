@@ -9,6 +9,7 @@ import pg from 'pg';
 
 import { createApp } from './api/app';
 import { mountBookText } from './api/books';
+import { mountInvites } from './api/invites';
 import { createAuth, sessionReader } from './auth/auth';
 import { resendSender } from './auth/email';
 import { mountAuth } from './auth/routes';
@@ -55,6 +56,11 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
   mountAuth(app, auth, log);
   mountBookText(app, db);
   const limiter = redisRateLimiter(redis);
+  const events = {
+    publish: async (readers: readonly string[], areas: readonly string[]) =>
+      log.debug({ readers, areas }, 'invalidation (no live channel yet)'),
+  };
+  mountInvites(app, { db, clock: systemClock, authenticate: sessionReader(auth, db), events });
   mountRpc(app, {
     db,
     clock: systemClock,
@@ -63,7 +69,7 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
     limiter,
     services: createServices({ auth, limiter, texts: cdnBookTexts() }),
     // the Live_Channel (task 14) and the Job_Queue (task 15) replace these
-    events: { publish: async (readers, areas) => log.debug({ readers, areas }, 'invalidation (no live channel yet)') },
+    events,
     jobs: { enqueue: async (job) => log.debug({ job: job.name }, 'job (no queue yet)') },
     allowedCores: config.ALLOWED_CORE_COMMITS,
   });
