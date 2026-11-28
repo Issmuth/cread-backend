@@ -62,6 +62,7 @@ import {
   swapRequests,
 } from '../db/schema';
 import { RepoError } from '../rpc/errors';
+import { callOffSwapsBetween } from '../rules/chat';
 import { newId } from '../shared/ids';
 import type { ServiceContext } from './context';
 import { requireReader } from './profile';
@@ -494,6 +495,8 @@ export function friendService(ctx: ServiceContext): Repositories['friend'] {
             ),
           ),
         );
+      // any Swap between them is called off, books staying with their owners (Requirement 20.3)
+      await callOffSwapsBetween(q, me, readerId, ctx.clock.now());
       ctx.events.invalidate([me, readerId], ['friend', 'feed', 'note', 'exchange', 'swap', 'chat', 'league', 'profile']);
     },
 

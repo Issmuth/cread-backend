@@ -226,11 +226,11 @@ Notes for every task:
     - **Validates: Requirements 17.2, 20.3, 20.6**
 
 - [ ] 11. Exchange, swaps and chat
-  - [ ] 11.1 Implement the ExchangeRepo service
+  - [x] 11.1 Implement the ExchangeRepo service
     - Paper_Shelves visible to friends and club mates, add, update, remove, browse, their shelf, asks with the request limits, withdraw, answer, handovers moving books in one transaction
     - _Requirements: 21.1, 21.2, 21.3, 21.5_
 
-  - [ ] 11.2 Implement the SwapRepo and ChatRepo services and the lapse rules
+  - [x] 11.2 Implement the SwapRepo and ChatRepo services and the lapse rules
     - Swaps, call off, real two-member chat with proposals, agreements and meet places, chat close and read-only week, message limits; request and swap lapse shared by the Worker and the services
     - _Requirements: 21.4, 22.1, 22.2, 22.4, 22.5, 30.4_
 

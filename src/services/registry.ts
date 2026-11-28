@@ -9,8 +9,10 @@ import type { PlaceSearch } from './placeSearch';
 import type { ServiceRegistry } from '../rpc/dispatch';
 import { authService } from './auth';
 import { catalogueService } from './catalogue';
+import { chatService } from './chat';
 import { checkpointService } from './checkpoint';
 import { clubService } from './club';
+import { exchangeService } from './exchange';
 import { feedService } from './feed';
 import { friendService } from './friend';
 import { inboxService } from './inbox';
@@ -25,6 +27,7 @@ import { sealService } from './seal';
 import { settingsService } from './settings';
 import { shelfService } from './shelf';
 import { streakService } from './streak';
+import { swapService } from './swap';
 import { wordService } from './word';
 
 export interface ServiceDeps {
@@ -54,6 +57,9 @@ export function createServices(deps: ServiceDeps): ServiceRegistry {
     club: clubService(deps),
     word: wordService,
     place: placeService(deps),
+    exchange: exchangeService,
+    swap: swapService,
+    chat: chatService,
     checkpoint: checkpointService(deps),
   };
 }
