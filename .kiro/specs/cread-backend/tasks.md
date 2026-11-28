@@ -142,7 +142,7 @@ Notes for every task:
     - **Validates: Requirements 11.4**
 
 - [ ] 8. Reading, streaks and XP
-  - [ ] 8.1 Implement the ShelfRepo service
+  - [x] 8.1 Implement the ShelfRepo service
     - Library shelves, Up next, add to Reading (and the club's book on joining), mark finished
     - _Requirements: 12.1, 12.5_
 

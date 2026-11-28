@@ -8,6 +8,7 @@ import type { ServiceRegistry } from '../rpc/dispatch';
 import { authService } from './auth';
 import { catalogueService } from './catalogue';
 import { profileService } from './profile';
+import { shelfService } from './shelf';
 
 export interface ServiceDeps {
   readonly auth: Auth;
@@ -19,5 +20,6 @@ export function createServices(deps: ServiceDeps): ServiceRegistry {
     auth: authService(deps),
     profile: profileService,
     catalogue: catalogueService,
+    shelf: shelfService,
   };
 }

@@ -188,7 +188,10 @@ describe('RPC dispatcher (Requirements 4, 5)', () => {
   it('records a changed daily goal and ignores a malformed one (decision I39)', async () => {
     const h = harness(streakService({ friendStreak: async (ctx) => ctx.dailyGoal }));
     expect(await (await call(h.app, '/rpc/streak/friendStreak', ['x'])).json()).toEqual({ ok: true, value: 20 });
-    expect(await (await call(h.app, '/rpc/streak/friendStreak', ['x'], { 'x-daily-goal': 'lots' })).json()).toEqual({ ok: true, value: 20 });
+    expect(await (await call(h.app, '/rpc/streak/friendStreak', ['x'], { 'x-daily-goal': 'lots' })).json()).toEqual({
+      ok: true,
+      value: 20,
+    });
     expect(await (await call(h.app, '/rpc/streak/friendStreak', ['x'], { 'x-daily-goal': '40' })).json()).toEqual({ ok: true, value: 40 });
     const [row] = await test.db.select({ goal: readers.dailyGoal }).from(readers).where(eq(readers.id, 'r-1'));
     expect(row?.goal).toBe(40);
