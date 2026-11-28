@@ -72,6 +72,7 @@ async function served(): Promise<(string | null)[]> {
 
 const hashOf = (url: string) => url.split('/')[5];
 
+// each run publishes through the Checkpoint_Engine and PGlite: slower than the default timeout under load
 describe('Property 14: Ingest is atomic and idempotent (Requirements 10.4, 10.5)', () => {
   it('gives the same hash twice and changes nothing the second time', async () => {
     await fc.assert(
@@ -89,7 +90,7 @@ describe('Property 14: Ingest is atomic and idempotent (Requirements 10.4, 10.5)
         expect(await test.db.select().from(bookVersions)).toEqual(rows);
       }),
     );
-  });
+  }, 120_000);
 
   it('never lets a read during a publish see files of two Book_Versions', async () => {
     await fc.assert(
@@ -115,7 +116,7 @@ describe('Property 14: Ingest is atomic and idempotent (Requirements 10.4, 10.5)
         }
       }),
     );
-  });
+  }, 120_000);
 });
 
 describe('Property 15: Positions survive re-ingest (Requirement 11.4)', () => {

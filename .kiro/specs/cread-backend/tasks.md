@@ -146,7 +146,7 @@ Notes for every task:
     - Library shelves, Up next, add to Reading (and the club's book on joining), mark finished
     - _Requirements: 12.1, 12.5_
 
-  - [ ] 8.2 Implement the ReadingRepo service
+  - [x] 8.2 Implement the ReadingRepo service
     - `recordPageTurn` in one transaction with an idempotency key; page log by Local_Day; position, today summary, friends in book, chapter done, finished summary (1-day minimum), daily parts
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 8.3_
 

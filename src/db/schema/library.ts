@@ -1,6 +1,6 @@
 /** Shelves, reading progress and the page log (Requirement 12). */
 import type { ShelfName } from '@core/domain';
-import { boolean, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
+import { boolean, doublePrecision, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
 
 import { books } from './catalogue';
 import { id, instant, isoDate } from './columns';
@@ -72,7 +72,8 @@ export const activeMinutes = pgTable(
   {
     reader: reader(),
     day: isoDate('day').notNull(),
-    minutes: integer('minutes').notNull(),
+    /** Fractional: each page adds the Reading_Pace (UI 27, Reference_Implementation). */
+    minutes: doublePrecision('minutes').notNull(),
   },
   (t) => [primaryKey({ columns: [t.reader, t.day] })],
 );

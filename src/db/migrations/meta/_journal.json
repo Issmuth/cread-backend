@@ -50,6 +50,13 @@
       "when": 1795830835127,
       "tag": "0006_chapters_goal_automatic",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795832067931,
+      "tag": "0007_fractional_minutes",
+      "breakpoints": true
     }
   ]
 }

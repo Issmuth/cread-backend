@@ -1,0 +1,1 @@
+ALTER TABLE "active_minutes" ALTER COLUMN "minutes" SET DATA TYPE double precision;
