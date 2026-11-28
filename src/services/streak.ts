@@ -11,42 +11,19 @@
  *   itself, as the engine's `autoFreeze` does; a Missed_Day left open is what the Lapsed_Screen shows.
  */
 import type { Repositories } from '@core/data/repositories';
-import type { FreezePurchase, Instant, ReaderId, StreakInfo } from '@core/domain';
-import { addDays } from '@core/engines/calendarDay';
-import { autoFreeze, buyFreeze, computeStreak, FREEZE_COST_XP, friendStreak, spendFreeze } from '@core/engines/streak';
+import type { FreezePurchase, ReaderId, StreakInfo } from '@core/domain';
+import { buyFreeze, computeStreak, FREEZE_COST_XP, friendStreak, spendFreeze } from '@core/engines/streak';
 import { and, eq, gt, sql } from 'drizzle-orm';
 
-import { loadStreakState, saveStreakState, type Executor } from '../db/queries/streak';
+import { loadStreakState, saveStreakState } from '../db/queries/streak';
 import { cohortMembers, cohorts, readers, streaks } from '../db/schema';
 import { RepoError } from '../rpc/errors';
 import type { ServiceContext } from './context';
+import { closeReaderDay } from '../rules/dayClose';
 import { requireReader } from './profile';
-import { localDay, toWall } from './zone';
+import { toWall } from './zone';
 
-export interface DayClose {
-  /** The Local_Day closed through, or null when the reader's day was already closed. */
-  readonly closedThrough: string | null;
-  /** True when a stored Freeze covered the missed day. */
-  readonly autoFrozen: boolean;
-}
-
-/**
- * Closes the reader's days before today (Requirement 13.3): idempotent per Local_Day, so the Worker and
- * a reader's first call can both run it.
- */
-export async function closeReaderDay(q: Executor, reader: ReaderId, now: Instant, zone: string): Promise<DayClose> {
-  const yesterday = addDays(localDay(now, zone), -1);
-  const [row] = await q.select({ closedThrough: streaks.closedThrough }).from(streaks).where(eq(streaks.reader, reader)).for('update');
-  if (row?.closedThrough != null && row.closedThrough >= yesterday) return { closedThrough: null, autoFrozen: false };
-  const before = await loadStreakState(q, reader);
-  const after = autoFreeze(before, toWall(now, zone));
-  await saveStreakState(q, reader, before, after);
-  await q
-    .insert(streaks)
-    .values({ reader, closedThrough: yesterday })
-    .onConflictDoUpdate({ target: streaks.reader, set: { closedThrough: yesterday } });
-  return { closedThrough: yesterday, autoFrozen: after !== before };
-}
+export { closeReaderDay };
 
 export function streakService(ctx: ServiceContext): Repositories['streak'] {
   const q = ctx.tx;
