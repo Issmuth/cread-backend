@@ -68,7 +68,11 @@ export const checkpoints = pgTable(
     answerPage: integer('answer_page').notNull(),
     createdAt: instant('created_at').notNull(),
   },
-  (t) => [index('checkpoints_book_page').on(t.bookId, t.page), index('checkpoints_race').on(t.race)],
+  (t) => [
+    index('checkpoints_book_page').on(t.bookId, t.page),
+    index('checkpoints_race').on(t.race),
+    index('checkpoints_set_by').on(t.setBy),
+  ],
 );
 
 export const checkpointAnswers = pgTable(

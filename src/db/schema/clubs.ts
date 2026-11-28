@@ -6,21 +6,25 @@ import { books } from './catalogue';
 import { id, instant, isoDate } from './columns';
 import { readers } from './readers';
 
-export const clubs = pgTable('clubs', {
-  id: id('id').primaryKey(),
-  name: text('name').notNull(),
-  bookId: id('book_id')
-    .notNull()
-    .references(() => books.id),
-  tagline: text('tagline'),
-  /** This week's target ("Chapters 5 to 8") and its due line. */
-  week: text('week').notNull(),
-  due: jsonb('due').$type<ClubDue>().notNull(),
-  founder: id('founder').references(() => readers.id, { onDelete: 'set null' }),
-  meeting: jsonb('meeting').$type<ClubMeeting>(),
-  openToAnyone: boolean('open_to_anyone').notNull(),
-  createdAt: instant('created_at').notNull(),
-});
+export const clubs = pgTable(
+  'clubs',
+  {
+    id: id('id').primaryKey(),
+    name: text('name').notNull(),
+    bookId: id('book_id')
+      .notNull()
+      .references(() => books.id),
+    tagline: text('tagline'),
+    /** This week's target ("Chapters 5 to 8") and its due line. */
+    week: text('week').notNull(),
+    due: jsonb('due').$type<ClubDue>().notNull(),
+    founder: id('founder').references(() => readers.id, { onDelete: 'set null' }),
+    meeting: jsonb('meeting').$type<ClubMeeting>(),
+    openToAnyone: boolean('open_to_anyone').notNull(),
+    createdAt: instant('created_at').notNull(),
+  },
+  (t) => [index('clubs_founder').on(t.founder), index('clubs_open_created').on(t.openToAnyone, t.createdAt, t.id)],
+);
 
 export const clubMembers = pgTable(
   'club_members',
@@ -37,21 +41,25 @@ export const clubMembers = pgTable(
   (t) => [primaryKey({ columns: [t.club, t.reader] }), index('club_members_reader').on(t.reader)],
 );
 
-export const readAlongs = pgTable('read_alongs', {
-  id: id('id').primaryKey(),
-  club: id('club').references(() => clubs.id, { onDelete: 'set null' }),
-  bookId: id('book_id')
-    .notNull()
-    .references(() => books.id),
-  title: text('title').notNull(),
-  description: text('description').notNull(),
-  startsOn: isoDate('starts_on').notNull(),
-  /**
-   * The dated entries in reading order (UI Requirement 54): their date, title, place and minutes, and the
-   * heading mark that finds each in the text. Placed in the current text when read (decision I58).
-   */
-  entries: jsonb('entries').$type<Pick<ReadAlongEntry, 'date' | 'title' | 'place' | 'minutes' | 'mark'>[]>().notNull().default([]),
-});
+export const readAlongs = pgTable(
+  'read_alongs',
+  {
+    id: id('id').primaryKey(),
+    club: id('club').references(() => clubs.id, { onDelete: 'set null' }),
+    bookId: id('book_id')
+      .notNull()
+      .references(() => books.id),
+    title: text('title').notNull(),
+    description: text('description').notNull(),
+    startsOn: isoDate('starts_on').notNull(),
+    /**
+     * The dated entries in reading order (UI Requirement 54): their date, title, place and minutes, and the
+     * heading mark that finds each in the text. Placed in the current text when read (decision I58).
+     */
+    entries: jsonb('entries').$type<Pick<ReadAlongEntry, 'date' | 'title' | 'place' | 'minutes' | 'mark'>[]>().notNull().default([]),
+  },
+  (t) => [index('read_alongs_club').on(t.club), index('read_alongs_starts_on').on(t.startsOn, t.id)],
+);
 
 export const readAlongMembers = pgTable(
   'read_along_members',

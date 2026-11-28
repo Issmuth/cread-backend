@@ -64,5 +64,5 @@ export const authVerifications = pgTable(
     createdAt: timestamp('created_at').notNull(),
     updatedAt: timestamp('updated_at').notNull(),
   },
-  (t) => [index('auth_verifications_identifier').on(t.identifier)],
+  (t) => [index('auth_verifications_identifier').on(t.identifier), index('auth_verifications_expires_at').on(t.expiresAt)],
 );

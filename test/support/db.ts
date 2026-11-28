@@ -16,9 +16,17 @@ export interface TestDb {
   close(): Promise<void>;
 }
 
-export async function openTestDb(): Promise<TestDb> {
+/** A statement the services ran, as the query-plan check reads them. */
+export interface RanStatement {
+  readonly sql: string;
+  readonly params: unknown[];
+}
+
+/** Opens the Database; with `record`, every statement Drizzle runs (in transactions too) is pushed to it. */
+export async function openTestDb(record?: { push(statement: RanStatement): unknown }): Promise<TestDb> {
   const client = new PGlite({ extensions: { pg_trgm } });
-  const db = drizzle(client, { schema });
+  const logger = record === undefined ? undefined : { logQuery: (sql: string, params: unknown[]) => void record.push({ sql, params }) };
+  const db = drizzle(client, { schema, ...(logger === undefined ? {} : { logger }) });
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
   return { db, client, close: () => client.close() };
 }

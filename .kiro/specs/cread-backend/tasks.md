@@ -51,7 +51,7 @@ Notes for every task:
     - Set fast-check's default to at least 100 runs per property
     - _Requirements: 38.1, 38.2, 8.1_
 
-  - [ ]* 2.4 Write the query-plan check
+  - [x]* 2.4 Write the query-plan check
     - Run `EXPLAIN` on every registered query against a table filled past 1,000 rows and fail on a sequential scan
     - _Requirements: 32.3_
 

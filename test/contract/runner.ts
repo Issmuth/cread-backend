@@ -21,7 +21,13 @@ import { DEMO_ACCOUNT, seedDemo, type DemoGraph } from '../../src/seed/demoSeed'
 import { memoryObjectStore } from '../../src/storage/objectStore';
 import { FEATURED_SINCE, importCatalogue } from '../../tools/ingest/catalogue';
 import { testApi, TEST_BASE, TEST_CORE, type TestApi } from '../support/api';
-import { openTestDb, truncateAllButCatalogue, type TestDb } from '../support/db';
+import { openTestDb, truncateAllButCatalogue, type RanStatement, type TestDb } from '../support/db';
+import { closeReaderDay } from '../../src/rules/dayClose';
+import { lapseExchange } from '../../src/rules/exchange';
+import { settleAllRaces } from '../../src/rules/raceClose';
+import { closeWeekBatch, dueWeekEnds } from '../../src/rules/weekClose';
+import { localDay } from '../../src/services/zone';
+import { sequentialScans } from './queryPlan';
 import { CONTRACT_GROUPS } from './gated';
 
 // the cases are written for Jest's globals; Vitest's are the same shape
@@ -31,6 +37,9 @@ export function runContract(group: readonly RepoName[]): void {
   const only = process.env.CONTRACT_REPOS?.split(',').map((s) => s.trim());
   const names = only === undefined ? group : group.filter((n) => only.includes(n));
   let test: TestDb;
+  // the statements the cases ran, for the query-plan check; the seed's own are left out
+  const ran: RanStatement[] = [];
+  let live = false;
   let api: TestApi;
   let client: HttpClient;
 
@@ -39,14 +48,16 @@ export function runContract(group: readonly RepoName[]): void {
 
   /** A fresh Demo_Seed over the imported catalogue, the clock at the Demo_Date. */
   async function freshDemo(): Promise<void> {
+    live = false;
     await truncateAllButCatalogue(test, FEATURED_SINCE);
     await api.reset();
     api.clock.set(GRAPH.demoInstant);
     await seedDemo(test.db, api.auth, GRAPH);
+    live = true;
   }
 
   beforeAll(async () => {
-    test = await openTestDb();
+    test = await openTestDb({ push: (statement) => live && ran.push(statement) });
     api = testApi(test);
     await importCatalogue(
       { db: test.db, store: memoryObjectStore(), cdnBase: 'https://cdn.test', now: () => GRAPH.demoInstant },
@@ -95,6 +106,21 @@ export function runContract(group: readonly RepoName[]): void {
       expect(await tokens.get()).toBeTruthy();
       expect(await adapter.repositories.profile.getCard()).toMatchObject({ name: DEMO_ACCOUNT.name, readerNo: DEMO_ACCOUNT.readerNo });
     });
+
+    // last in the file, after every case of the group has run (Requirement 32.3, task 2.4)
+    it('runs no statement the cases ran as a sequential scan of a growing table', async () => {
+      if (ran.length === 0) return;
+      // the Worker's scheduled rules too, two weeks on, so every week-, race- and swap-close runs
+      await freshDemo();
+      const later = GRAPH.demoInstant + 15 * 86_400_000;
+      await test.db.transaction(async (tx) => {
+        await closeReaderDay(tx, GRAPH.userId, later, GRAPH.zone);
+        for (const at of await dueWeekEnds(tx, later)) await closeWeekBatch(tx, at);
+        await settleAllRaces(tx, localDay(later, GRAPH.zone));
+        await lapseExchange(tx, later);
+      });
+      expect(await sequentialScans(test.client, ran)).toEqual([]);
+    }, 120_000);
 
     it('gates every repository of the contract exactly once', () => {
       expect(CONTRACT_GROUPS.flat().sort()).toEqual([...REPO_NAMES].sort());
