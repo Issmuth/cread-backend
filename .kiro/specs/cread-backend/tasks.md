@@ -204,7 +204,7 @@ Notes for every task:
     - Feed_Items from real events for friends and club mates, idempotent kudos, nudges once per day with Inbox_Item and push
     - _Requirements: 20.2, 20.4_
 
-  - [ ] 10.3 Implement the NoteRepo service
+  - [x] 10.3 Implement the NoteRepo service
     - The visibility rule through `noteVisibility`, blocked readers left out, idempotent kudos, length and rate limits
     - _Requirements: 17.1, 17.2, 17.3, 31.2, 31.3_
 

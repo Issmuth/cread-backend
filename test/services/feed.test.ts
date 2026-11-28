@@ -94,18 +94,16 @@ describe('the feed writer (Requirement 20.2)', () => {
 
   it('shows club mates’ items, and hides blocked readers and those who share no reading', async () => {
     const end = await firstPartEnd();
-    await test.db
-      .insert(clubs)
-      .values({
-        id: 'club-1',
-        name: 'Night',
-        bookId: 'crime',
-        week: 'w',
-        due: { kind: 'note', text: '' },
-        founder: id.cy,
-        openToAnyone: true,
-        createdAt: DEMO_NOW,
-      });
+    await test.db.insert(clubs).values({
+      id: 'club-1',
+      name: 'Night',
+      bookId: 'crime',
+      week: 'w',
+      due: { kind: 'note', text: '' },
+      founder: id.cy,
+      openToAnyone: true,
+      createdAt: DEMO_NOW,
+    });
     await test.db
       .insert(clubMembers)
       .values([id.cy, id.di].map((reader) => ({ club: 'club-1', reader: reader ?? '', joinedAt: DEMO_NOW })));

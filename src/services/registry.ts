@@ -13,6 +13,7 @@ import { feedService } from './feed';
 import { friendService } from './friend';
 import { inboxService } from './inbox';
 import { leagueService } from './league';
+import { noteService } from './note';
 import { profileService } from './profile';
 import { questService } from './quest';
 import { raceService } from './race';
@@ -44,6 +45,7 @@ export function createServices(deps: ServiceDeps): ServiceRegistry {
     settings: settingsService,
     friend: friendService,
     feed: feedService,
+    note: noteService,
     checkpoint: checkpointService(deps),
   };
 }

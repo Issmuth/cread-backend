@@ -68,6 +68,8 @@ import { requireReader } from './profile';
 import { localDay, toWall } from './zone';
 
 const INVITE_CODE_LENGTH = 8;
+/** Friend requests a reader may send in a day (Requirement 31.2). */
+export const FRIEND_REQUESTS_PER_DAY = 50;
 /** Suggestions shown at most. */
 const SUGGESTIONS = 6;
 
@@ -424,6 +426,11 @@ export function friendService(ctx: ServiceContext): Repositories['friend'] {
         .from(friendRequests)
         .where(and(eq(friendRequests.from, me), eq(friendRequests.to, readerId), eq(friendRequests.state, 'open')));
       if (open !== undefined) return;
+      const [today] = await q
+        .select({ n: sql<number>`count(*)::int` })
+        .from(friendRequests)
+        .where(and(eq(friendRequests.from, me), gt(friendRequests.at, now - 86_400_000)));
+      if ((today?.n ?? 0) >= FRIEND_REQUESTS_PER_DAY) throw new RepoError('limit_reached', 'Too many friend requests today');
       const id = newId('fr');
       await q.insert(friendRequests).values({ id, from: me, to: readerId, at: now, state: 'open' });
       const name = (await readerSummaries(q, [me], null)).get(me)?.name ?? 'A reader';
