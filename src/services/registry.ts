@@ -10,6 +10,7 @@ import { catalogueService } from './catalogue';
 import { profileService } from './profile';
 import { readingService } from './reading';
 import { shelfService } from './shelf';
+import { streakService } from './streak';
 
 export interface ServiceDeps {
   readonly auth: Auth;
@@ -23,5 +24,6 @@ export function createServices(deps: ServiceDeps): ServiceRegistry {
     catalogue: catalogueService,
     shelf: shelfService,
     reading: readingService,
+    streak: streakService,
   };
 }

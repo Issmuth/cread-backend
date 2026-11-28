@@ -150,7 +150,7 @@ Notes for every task:
     - `recordPageTurn` in one transaction with an idempotency key; page log by Local_Day; position, today summary, friends in book, chapter done, finished summary (1-day minimum), daily parts
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 8.3_
 
-  - [ ] 8.3 Implement the StreakRepo service and the day-close rule
+  - [x] 8.3 Implement the StreakRepo service and the day-close rule
     - Streak_Engine over stored days, Freeze purchase and spend with the Reference_Implementation's codes, Friend_Streak; `closeReaderDay` shared by the Worker and the first call of a day
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 8.5, 30.4_
 
