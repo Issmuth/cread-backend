@@ -1,0 +1,120 @@
+# Staging on Render (docs/deploy.md; decision I76): the API, the Worker, Postgres and Key Value, in Frankfurt,
+# from one image. New Blueprint > this repository; Render then asks for each `sync: false` value once.
+# Production is the same file with the names, plans and values of production (copy it when we get there).
+#
+# REDIS_URL is pasted from the Key Value instance's Connect > Internal URL, the same on both services.
+
+envVarGroups:
+  - name: cread-staging-shared
+    envVars:
+      - key: ENVIRONMENT
+        value: staging
+      - key: LOG_LEVEL
+        value: info
+      - key: R2_BOOKS_BUCKET
+        value: cread-staging-books
+      - key: R2_UPLOADS_BUCKET
+        value: cread-staging-uploads
+      # generated once by Render; give the same CDN_SIGNING_KEY to the uploads edge Worker (tools/cdn)
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: CDN_SIGNING_KEY
+        generateValue: true
+
+services:
+  - type: web
+    name: cread-staging-api
+    runtime: docker
+    region: frankfurt
+    plan: 0.5c-512mb
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    envVars:
+      - fromGroup: cread-staging-shared
+      - key: ROLE
+        value: api
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cread-staging-db
+          property: connectionString
+      - key: REDIS_URL
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: CDN_BASE_URL
+        sync: false
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: ALLOWED_CORE_COMMITS
+        sync: false
+
+  - type: worker
+    name: cread-staging-worker
+    runtime: docker
+    region: frankfurt
+    plan: 0.5c-512mb
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: commit
+    envVars:
+      - fromGroup: cread-staging-shared
+      - key: ROLE
+        value: worker
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cread-staging-db
+          property: connectionString
+      - key: REDIS_URL
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: CDN_BASE_URL
+        sync: false
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: ALLOWED_CORE_COMMITS
+        sync: false
+
+  # the job queue must never drop a job, so nothing is evicted and the data survives restarts
+  - type: keyvalue
+    name: cread-staging-redis
+    region: frankfurt
+    plan: 256mb
+    maxmemoryPolicy: noeviction
+    persistenceMode: journal-snapshot
+    ipAllowList: []
+
+databases:
+  - name: cread-staging-db
+    postgresMajorVersion: '16'
+    region: frankfurt
+    plan: 0.1c-256mb
+    databaseName: cread
+    user: cread
+    # the first-start commands (ingest, seed:demo) run from your machine over the External URL; narrow this to
+    # your own address in the dashboard once they are done
+    ipAllowList:
+      - source: 0.0.0.0/0
+        description: first-start commands, password-protected

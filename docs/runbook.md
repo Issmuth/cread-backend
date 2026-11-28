@@ -149,5 +149,5 @@ Rehearse on Staging, never on production:
 | ---------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-11-28 | Local, PostgreSQL 17 in Docker | Migrated schema and a reader dumped, encrypted with the Worker's code, decrypted with `backup:decrypt` and restored into a new database: all 61 tables, the 18 Migrations and the row matched |
 
-Before launch, repeat the rehearsal on EthioDeploy's PostgreSQL from a real nightly Backup, and add a row
+Before launch, repeat the rehearsal on Render's PostgreSQL from a real nightly Backup, and add a row
 here.

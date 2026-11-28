@@ -1,8 +1,8 @@
 # Deploying the Cread_API
 
 One image runs as two services (Requirement 34): the **API** (`ROLE=api`, a public HTTPS web service)
-and the **Worker** (`ROLE=worker`, a background service with no port). Both use the Host's PostgreSQL
-and Redis add-ons and Cloudflare R2 for objects. The deployment needs only a container image,
+and the **Worker** (`ROLE=worker`, a background service with no port). Both use Render's PostgreSQL and Key
+Value (Redis-compatible) and Cloudflare R2 for objects. The deployment needs only a container image,
 environment variables, a public HTTPS port, the Health_Endpoints and outbound connections, so it runs
 unchanged on any Host that offers those.
 
@@ -11,16 +11,17 @@ buckets and domains, from the same image (Requirement 34.4).
 
 ## What you need first
 
-| Item                              | Where                          | Notes                                                                                                                                                                                                     |
-| --------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The repository with its submodule | GitHub                         | The image builds `vendor/cread`. Whether EthioDeploy fetches submodules is still open (`docs/decisions.md`, Needing the user 1). If it does not, build the image in CI and push it to a registry (below). |
-| A Cloudflare account              | Cloudflare                     | R2 buckets, the CDN domain, the uploads edge Worker                                                                                                                                                       |
-| A domain                          | Your DNS                       | `api.`, `cdn.` (and `api.staging.`, `cdn.staging.`)                                                                                                                                                       |
-| Resend                            | resend.com                     | A verified sending domain with SPF and DKIM                                                                                                                                                               |
-| An error-tracking project         | Sentry or a compatible service | Optional; its DSN                                                                                                                                                                                         |
-| The operator's backup key pair    | Your own machine               | `docs/runbook.md`, "The operator's key"                                                                                                                                                                   |
+| Item                              | Where                          | Notes                                                                             |
+| --------------------------------- | ------------------------------ | --------------------------------------------------------------------------------- |
+| The repository with its submodule | GitHub                         | The image builds `vendor/cread`; Render needs access to both repositories (below) |
+| A Cloudflare account              | Cloudflare                     | R2 buckets, the CDN domain, the uploads edge Worker                               |
+| A Render workspace                | render.com                     | Connected to GitHub                                                               |
+| A domain                          | Your DNS                       | `api.`, `cdn.` (and `api.staging.`, `cdn.staging.`)                               |
+| Resend                            | resend.com                     | A verified sending domain with SPF and DKIM                                       |
+| An error-tracking project         | Sentry or a compatible service | Optional; its DSN                                                                 |
+| The operator's backup key pair    | Your own machine               | `docs/runbook.md`, "The operator's key"                                           |
 
-## Cloudflare (both Hosts)
+## Cloudflare
 
 1. **Buckets.** Make three R2 buckets per environment: `cread-books` (public, read through the CDN),
    `cread-uploads` (private) and `cread-backups` (private). Make an R2 API token with object read and
@@ -43,70 +44,87 @@ buckets and domains, from the same image (Requirement 34.4).
 4. **Lifecycle (optional).** Export_Bundles under `exports/` in the uploads bucket are deleted by the
    Worker after 7 days. An R2 lifecycle rule deleting `exports/` after 8 days is a safety net.
 
-## EthioDeploy (first Host)
+## Render (the Host)
 
-EthioDeploy runs long-lived containers from a Dockerfile, with PostgreSQL 16 and Redis add-ons and
-always-on background workers. Its console names may differ from these steps; what each step needs is
-what matters.
+Render runs the API as a web service and the Worker as a background worker, from the repository's
+`Dockerfile`, with Render Postgres 16 and Render Key Value (Valkey) beside them (decision I76). Every
+service goes in one region, **Frankfurt**, so they reach each other on Render's private network.
+`render.yaml` describes Staging; Production is a copy with its own names, plans and values.
 
-1. **Add-ons.** Create a PostgreSQL 16 database and a Redis instance. Note their connection URLs
-   (`DATABASE_URL`, `REDIS_URL`). Check that `CREATE EXTENSION pg_trgm` is allowed (Needing the user 2).
-2. **The API service.** Create a web service from the repository's `Dockerfile`:
-   - environment: every variable in the table below, with `ROLE=api`;
-   - port: `3000` (or set `PORT`), served publicly over HTTPS;
-   - health check: `GET /healthz` for liveness, `GET /readyz` for readiness (503 while the Database
-     or Redis is down);
-   - instances: start with one; more need nothing else (pins, events and jobs go through Redis).
-3. **The Worker.** Create a background worker from the same image and variables, with `ROLE=worker`
-   and no port. Run exactly one: it registers the schedules and runs the jobs.
-4. **Domain.** Point `api.example.com` at the API service, with the Host's TLS certificate. The API
-   sends HSTS and refuses plain-HTTP changes outside development (decision I73), so TLS must end at the
-   Host's proxy with `X-Forwarded-Proto` set.
-5. **Logs.** The services write JSON to stdout. Set the Host's log retention to 30 days
-   (Requirement 39.3); if it keeps fewer, ship the logs to a store that keeps 30.
-6. **First start.** The API applies pending Migrations at start-up under a lock (Requirement 33.5).
-   Then import the catalogue once, from a machine with the repository and the book sources:
+### What it costs
+
+Render's free tier does not fit either environment: free web services sleep after 15 minutes, there is
+no free background worker, free Postgres is deleted after 30 days, and free Key Value keeps nothing over
+a restart. The smallest paid plans, per environment:
+
+| Service                    | Plan                                  | Price a month |
+| -------------------------- | ------------------------------------- | ------------- |
+| API (web service)          | `0.5c-512mb`                          | $7            |
+| Worker (background worker) | `0.5c-512mb`                          | $7            |
+| Postgres 16                | `0.1c-256mb`                          | $6            |
+| Key Value                  | `256mb`, persistence on, `noeviction` | $10           |
+
+Prices from [Render's pricing page](https://render.com/pricing), read 28 Nov 2026. Production grows the
+Postgres plan first (connections and memory), then a second API instance if the load test asks for it
+(decision I75).
+
+### Setting up an environment
+
+1. **Access.** Connect GitHub to the Render workspace with access to this repository **and** the app
+   repository `vendor/cread` points to: the image build needs the submodule.
+2. **Blueprint.** **New > Blueprint**, pick this repository; Render reads `render.yaml` and creates
+   `cread-staging-db`, `cread-staging-redis`, `cread-staging-api` and `cread-staging-worker`, with the
+   shared group `cread-staging-shared` (which generates `AUTH_SECRET` and `CDN_SIGNING_KEY`).
+3. **Values.** Render asks for every `sync: false` value: `REDIS_URL` (the Key Value's **Connect >
+   Internal** URL, the same on both services), `PUBLIC_BASE_URL`, `CDN_BASE_URL`, the R2 token,
+   Resend, Google sign-in and `ALLOWED_CORE_COMMITS`. Production also sets `R2_BACKUPS_BUCKET` and
+   `BACKUP_PUBLIC_KEY`.
+4. **Health and port.** The API's health check is `/healthz`; Render sets `PORT` and the API reads it.
+   A deploy that does not turn healthy within 15 minutes is cancelled, and the old one keeps serving.
+5. **Domain.** On the API, **Settings > Custom Domains**, add `api.staging.example.com`, set the DNS
+   record Render shows, remove any `AAAA` record, and **Verify**. Render issues and renews the
+   certificate and redirects HTTP to HTTPS; the API sends HSTS as well (decision I73).
+6. **Logs.** The services write JSON to stdout. Render keeps logs for a limited time by plan, so add a
+   **Log Stream** to a store that keeps 30 days (Requirement 39.3).
+7. **First start.** The API applies pending Migrations at start-up under a lock (Requirement 33.5).
+   Then, from a machine with the repository and the book sources, import the catalogue over the
+   database's **External** URL:
 
    ```sh
-   DATABASE_URL=… R2_ENDPOINT=… R2_ACCESS_KEY_ID=… R2_SECRET_ACCESS_KEY=… R2_BOOKS_BUCKET=cread-books \
-   CDN_BASE_URL=https://cdn.example.com npm run ingest -- --all
+   DATABASE_URL=… R2_ENDPOINT=… R2_ACCESS_KEY_ID=… R2_SECRET_ACCESS_KEY=… R2_BOOKS_BUCKET=cread-staging-books    CDN_BASE_URL=https://cdn.staging.example.com npm run ingest -- --all
    ```
 
-7. **Staging only.** Load the sample people and pin the clock at the Demo_Date (decision I72):
+   Narrow the database's IP allow list to your own address afterwards (`render.yaml` opens it for this).
+
+8. **Staging only.** Load the sample people and pin the clock at the Demo_Date (decision I72):
 
    ```sh
-   ENVIRONMENT=staging DATABASE_URL=… AUTH_SECRET=… PUBLIC_BASE_URL=https://api.staging.example.com npm run seed:demo
+   ENVIRONMENT=staging DATABASE_URL=… AUTH_SECRET=… PUBLIC_BASE_URL=https://api.staging.example.com    npm run seed:demo -- --reset --load-readers=50
    # then, signed in as corvid@mail.example (its Session_Token as $TOKEN):
-   curl -X POST https://api.staging.example.com/dev/clock -H "authorization: Bearer $TOKEN" \
-     -H 'content-type: application/json' -d '{"at": 1807598460000}'
+   curl -X POST https://api.staging.example.com/dev/clock -H "authorization: Bearer $TOKEN"      -H 'content-type: application/json' -d '{"at": 1807598460000}'
    ```
 
-8. **Check.** `GET /version` shows the service version and the Shared_Core commit; the app built with
-   `EXPO_PUBLIC_BACKEND=http` and `EXPO_PUBLIC_API_URL=https://api.example.com` signs in.
+9. **Check.** `GET /version` shows the service version and the Shared_Core commit; `/readyz` answers
+   `{"ok":true}`; the app built with `EXPO_PUBLIC_BACKEND=http` and `EXPO_PUBLIC_API_URL` set to the API
+   signs in.
 
-### If the Host does not fetch submodules
+### If Render does not fetch the submodule
 
-Build and push the image elsewhere, then deploy it by reference:
+Render's docs do not say whether a Docker build fetches git submodules. If the first build fails on
+`vendor/cread`, build the image in GitHub Actions, push it to a registry, and point both services at the
+image instead of the repository:
 
 ```sh
 git submodule update --init
-docker build -t registry.example.com/cread-backend:$(git rev-parse --short HEAD) .
-docker push registry.example.com/cread-backend:$(git rev-parse --short HEAD)
+docker build -t ghcr.io/<owner>/cread-backend:$(git rev-parse --short HEAD) .
+docker push ghcr.io/<owner>/cread-backend:$(git rev-parse --short HEAD)
 ```
 
-## Render (fallback Host)
+### Other Hosts
 
-The same two services, as Render names them:
-
-1. **Render Postgres** (version 16) and **Render Key Value** (Redis-compatible): their internal URLs are
-   `DATABASE_URL` and `REDIS_URL`.
-2. **A Web Service** from the repository's `Dockerfile` (or the pushed image), with the variables below,
-   `ROLE=api`, health check path `/healthz`, and the custom domain `api.example.com`.
-3. **A Background Worker** from the same image and variables, with `ROLE=worker`, one instance.
-4. Set log retention, or a log stream, to keep 30 days.
-
-Railway, Fly.io, DigitalOcean App Platform or a Coolify server work the same way: one web service, one
-worker, a PostgreSQL and a Redis.
+Nothing depends on Render: Railway, Fly.io, DigitalOcean App Platform or a Coolify server work the same
+way, with one web service, one worker, a PostgreSQL 16 with `pg_trgm`, and a Redis that keeps its data
+and never evicts. Moving is the steps at the end of this guide.
 
 ## Environment variables
 
@@ -118,11 +136,11 @@ The API and the Worker refuse to start, naming each bad variable, when one is mi
 | --------------------------------------------------------- | ---------- | -------------------------------------------------------------------- |
 | `ROLE`                                                    | yes        | `api` or `worker`                                                    |
 | `ENVIRONMENT`                                             | yes        | `production`, `staging` or `development`                             |
-| `PORT`                                                    | no         | The API's port (3000)                                                |
+| `PORT`                                                    | no         | The API's port; Render sets it                                       |
 | `PUBLIC_BASE_URL`                                         | yes        | `https://api.example.com`, used in emailed links                     |
 | `LOG_LEVEL`                                               | no         | `info` by default                                                    |
-| `DATABASE_URL`, `DATABASE_POOL_SIZE`                      | yes, no    | The PostgreSQL add-on; pool size 10                                  |
-| `REDIS_URL`                                               | yes        | The Redis add-on                                                     |
+| `DATABASE_URL`, `DATABASE_POOL_SIZE`                      | yes, no    | Render Postgres; pool size 10, within the plan's connection limit    |
+| `REDIS_URL`                                               | yes        | Render Key Value's Internal URL                                      |
 | `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | yes        | The R2 token                                                         |
 | `R2_BOOKS_BUCKET`, `R2_UPLOADS_BUCKET`                    | yes        | The public and private buckets                                       |
 | `CDN_BASE_URL`, `CDN_SIGNING_KEY`                         | yes        | The CDN domain, and the key the edge Worker shares                   |
