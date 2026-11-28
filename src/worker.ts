@@ -17,6 +17,7 @@ import { livePublisher } from './live/hub';
 import { systemClock } from './services/clock';
 import { VERSION } from './shared/version';
 import { resendSender } from './auth/email';
+import { pgDump, r2BackupStore, runBackup } from './backup/backup';
 import { buildExport, deleteAccount } from './jobs/account';
 import { sendPush } from './push/send';
 import { expoPushService } from './push/service';
@@ -40,12 +41,27 @@ export async function startWorker(config: Config, log: Logger): Promise<void> {
     secretAccessKey: config.R2_SECRET_ACCESS_KEY,
     bucket: config.R2_UPLOADS_BUCKET,
   });
+  // configured together, and always in production (decision I69)
+  const backups =
+    config.R2_BACKUPS_BUCKET === undefined || config.BACKUP_PUBLIC_KEY === undefined
+      ? null
+      : {
+          store: r2BackupStore({
+            endpoint: config.R2_ENDPOINT,
+            accessKeyId: config.R2_ACCESS_KEY_ID,
+            secretAccessKey: config.R2_SECRET_ACCESS_KEY,
+            bucket: config.R2_BACKUPS_BUCKET,
+          }),
+          dump: () => pgDump(config.DATABASE_URL),
+          publicKey: config.BACKUP_PUBLIC_KEY,
+        };
+  if (backups === null) log.warn('backups are off: R2_BACKUPS_BUCKET and BACKUP_PUBLIC_KEY are not set');
   const mail = resendSender(config.RESEND_API_KEY, config.EMAIL_FROM);
   const events = livePublisher(publisher);
   const worker = await startJobWorker({
     connection,
     sweepDeps: { db, events, enqueue: (job) => queue.enqueue(job), uploads: store, push },
-    sweeps: SWEEPS,
+    sweeps: backups === null ? SWEEPS : { ...SWEEPS, backup: (_deps, now) => runBackup(backups, now) },
     onDemand: {
       'push-send': (data, now) => sendPush({ db, push }, data, now),
       'export-build': (data, now) => buildExport({ db, store, mail }, data, now),

@@ -267,7 +267,7 @@ Notes for every task:
     - **Property 13: Events reach the right readers**
     - **Validates: Requirements 28.2, 28.3**
 
-- [ ] 15. Jobs and push
+- [x] 15. Jobs and push
   - [x] 15.1 Set up the Job_Queue and schedules
     - BullMQ queues, repeatable schedules of design component 8, idempotency keys, 5 retries with backoff, failed jobs kept
     - _Requirements: 30.1, 30.2, 30.3_
@@ -284,7 +284,7 @@ Notes for every task:
     - The Export_Bundle with its emailed 7-day link; deletion that revokes sessions at once and removes, anonymises and calls off within 30 days, the page log included
     - _Requirements: 7.1, 7.3, 7.4, 39.4_
 
-  - [ ] 15.5 Add the nightly Backup
+  - [x] 15.5 Add the nightly Backup
     - `pg_dump` compressed to the Object_Store with 14 daily and 8 weekly kept, encrypted with the operator's key
     - _Requirements: 33.4, 39.2_
 

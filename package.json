@@ -16,7 +16,8 @@
     "db:migrate": "drizzle-kit migrate",
     "ingest": "tsx tools/ingest/main.ts",
     "prepare": "simple-git-hooks",
-    "core:pin": "tsx tools/core/pin.ts"
+    "core:pin": "tsx tools/core/pin.ts",
+    "backup:decrypt": "tsx tools/backup/decrypt.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {

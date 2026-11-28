@@ -3,6 +3,8 @@
  * checked against one schema at start-up (Requirement 3). A missing or malformed variable stops the
  * process with the variable's name; nothing serves requests on a bad configuration.
  */
+import { createPublicKey } from 'node:crypto';
+
 import { z } from 'zod';
 
 const nonEmpty = z.string().trim().min(1);
@@ -37,6 +39,10 @@ const schema = z.object({
   R2_UPLOADS_BUCKET: nonEmpty,
   CDN_BASE_URL: url,
   CDN_SIGNING_KEY: nonEmpty,
+  // the nightly Backup (decision I69): its private bucket and the operator's RSA public key (PEM, with
+  // `\n` standing for line breaks); required in production, optional elsewhere
+  R2_BACKUPS_BUCKET: nonEmpty.optional(),
+  BACKUP_PUBLIC_KEY: nonEmpty.transform((pem) => pem.replaceAll('\\n', '\n')).optional(),
 
   AUTH_SECRET: z.string().min(32, 'must be at least 32 characters'),
   // Google sign-in waits on its developer credentials (Open question 6); without them it is refused.
@@ -77,7 +83,26 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>> = p
       { variable: 'GOOGLE_CLIENT_SECRET', message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set together or not at all' },
     ]);
   }
+  const backupProblems = backupKeyProblems(config);
+  if (backupProblems.length > 0) throw new ConfigError(backupProblems);
   return Object.freeze(config);
+}
+
+/** Backups are set together, always in production, with an RSA public key of at least 3072 bits. */
+function backupKeyProblems(config: z.infer<typeof schema>): { variable: string; message: string }[] {
+  const { R2_BACKUPS_BUCKET: bucket, BACKUP_PUBLIC_KEY: pem } = config;
+  if (bucket === undefined && pem === undefined)
+    return config.ENVIRONMENT === 'production' ? [{ variable: 'BACKUP_PUBLIC_KEY', message: 'Backups are required in production' }] : [];
+  if (bucket === undefined || pem === undefined)
+    return [{ variable: 'BACKUP_PUBLIC_KEY', message: 'R2_BACKUPS_BUCKET and BACKUP_PUBLIC_KEY are set together or not at all' }];
+  try {
+    const key = createPublicKey(pem);
+    if (key.asymmetricKeyType !== 'rsa' || (key.asymmetricKeyDetails?.modulusLength ?? 0) < 3072)
+      return [{ variable: 'BACKUP_PUBLIC_KEY', message: 'must be an RSA public key of at least 3072 bits' }];
+  } catch {
+    return [{ variable: 'BACKUP_PUBLIC_KEY', message: 'must be a PEM public key' }];
+  }
+  return [];
 }
 
 /** The entry points' start-up: the configuration, or the problem on stderr and exit code 1. */

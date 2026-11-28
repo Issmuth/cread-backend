@@ -194,7 +194,7 @@ const uploadCleanup: Sweep = async (deps, now) =>
   (await deps.db.transaction((tx) => cleanupUploads(tx, deps.uploads, now))) +
   (await deps.db.transaction((tx) => cleanupExports(tx, deps.uploads, now)));
 
-/** The sweeps written so far; the backup (task 15.5) joins them. */
+/** The scheduled sweeps; the Worker adds the backup when it is configured (decision I69). */
 export const SWEEPS: Partial<Record<ScheduledJob, Sweep>> = {
   'day-close': dayClose,
   'week-close': weekClose,

@@ -16,6 +16,8 @@ RUN npm run build
 
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production TZ=UTC
+# pg_dump for the nightly Backup; a newer client dumps older servers
+RUN apk add --no-cache postgresql17-client
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
