@@ -16,6 +16,8 @@ import { createAuth, sessionReader, type Auth } from '../../src/auth/auth';
 import { recordingSender } from '../../src/auth/email';
 import { mountAuth } from '../../src/auth/routes';
 import { mountInvites } from '../../src/api/invites';
+import { mountUploads } from '../../src/api/uploads';
+import { cdnUploadSigner, memoryUploadStore } from '../../src/storage/uploads';
 import { createLogger } from '../../src/config/logger';
 import { mountRpc } from '../../src/rpc/dispatch';
 import { pinnedClock, type PinnedClock } from '../../src/services/clock';
@@ -57,9 +59,14 @@ export interface TestApi {
   rpc<T = unknown>(repo: string, method: string, args: unknown[], options?: CallOptions): Promise<RpcResult<T>>;
   /** Signs up through `auth.signUp` and returns the Session_Token. */
   signUp(email: string, password?: string): Promise<string>;
+  /** The private bucket, where a test "uploads" by setting an object. */
+  readonly uploadStore: ReturnType<typeof memoryUploadStore>;
   /** Clears the mail, events, jobs and limiter between tests. */
   reset(): Promise<void>;
 }
+
+export const TEST_CDN = 'https://cdn.test';
+export const TEST_CDN_KEY = 'k'.repeat(32);
 
 export function testApi(test: TestDb): TestApi {
   const clock = pinnedClock(DEMO_NOW);
@@ -78,6 +85,8 @@ export function testApi(test: TestDb): TestApi {
     authenticate: sessionReader(auth, test.db),
     events: { publish: async (readers, areas) => void published.push({ readers, areas }) },
   });
+  const uploadStore = memoryUploadStore();
+  mountUploads(app, { db: test.db, clock, authenticate: sessionReader(auth, test.db), store: uploadStore });
   mountRpc(app, {
     db: test.db,
     clock,
@@ -88,6 +97,7 @@ export function testApi(test: TestDb): TestApi {
     events: { publish: async (readers, areas) => void published.push({ readers, areas }) },
     jobs: { enqueue: async (job) => void enqueued.push(job) },
     allowedCores: [TEST_CORE],
+    uploads: cdnUploadSigner(TEST_CDN, TEST_CDN_KEY),
   });
 
   async function rpc<T>(repo: string, method: string, args: unknown[], options: CallOptions = {}): Promise<RpcResult<T>> {
@@ -103,6 +113,7 @@ export function testApi(test: TestDb): TestApi {
 
   return {
     app,
+    uploadStore,
     auth,
     clock,
     mail,

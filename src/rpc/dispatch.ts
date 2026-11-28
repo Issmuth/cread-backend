@@ -21,6 +21,7 @@ import type { Db, Tx } from '../db/client';
 import { readers } from '../db/schema';
 import type { ServerClock } from '../services/clock';
 import type { JobRequest, OutsideTransaction, PlainContext, QueryArea, ServiceContext, ServiceFactory } from '../services/context';
+import { signUploadRefs, type UploadSigner } from '../storage/uploads';
 import { errorBody, isRepoError, isRetryableConflict, STATUS_OF } from './errors';
 import { findRoute } from './routeTable';
 
@@ -58,6 +59,8 @@ export interface DispatchDeps {
   readonly jobs: JobQueue;
   /** Shared_Core commits (or their prefixes) the API accepts in `X-Cread-Core` (Requirement 4.7). */
   readonly allowedCores: readonly string[];
+  /** Turns `upload:{key}` references in a reply into signed CDN URLs for its reader (decision I64). */
+  readonly uploads?: UploadSigner;
 }
 
 /** The fallback zone when a signed-out call sends none (it only orders "today" for public methods). */
@@ -221,7 +224,11 @@ async function dispatch(c: Context, deps: DispatchDeps): Promise<Response> {
   );
 
   // a void method answers { ok: true } with no value (JSON leaves undefined out); null stays a value
-  return c.json(value === undefined ? { ok: true } : { ok: true, value });
+  return c.json(
+    value === undefined
+      ? { ok: true }
+      : { ok: true, value: deps.uploads === undefined ? value : signUploadRefs(value, deps.uploads, deps.clock.now()) },
+  );
 }
 
 async function authenticate(c: Context, deps: DispatchDeps): Promise<SessionReader | null> {

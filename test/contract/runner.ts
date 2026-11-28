@@ -23,6 +23,8 @@ import { FEATURED_SINCE, importCatalogue } from '../../tools/ingest/catalogue';
 import { testApi, TEST_BASE, TEST_CORE, type TestApi } from '../support/api';
 import { openTestDb, truncateAllButCatalogue, type RanStatement, type TestDb } from '../support/db';
 import { closeReaderDay } from '../../src/rules/dayClose';
+import { cleanupUploads } from '../../src/services/uploads';
+import { memoryUploadStore } from '../../src/storage/uploads';
 import { lapseExchange } from '../../src/rules/exchange';
 import { settleAllRaces } from '../../src/rules/raceClose';
 import { closeWeekBatch, dueWeekEnds } from '../../src/rules/weekClose';
@@ -118,6 +120,7 @@ export function runContract(group: readonly RepoName[]): void {
         for (const at of await dueWeekEnds(tx, later)) await closeWeekBatch(tx, at);
         await settleAllRaces(tx, localDay(later, GRAPH.zone));
         await lapseExchange(tx, later);
+        await cleanupUploads(tx, memoryUploadStore(), later);
       });
       expect(await sequentialScans(test.client, ran)).toEqual([]);
     }, 120_000);

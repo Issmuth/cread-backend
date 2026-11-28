@@ -1,4 +1,5 @@
 /** Push tokens, Uploads, the Moderation_Queue and RPC idempotency keys (Requirements 12.3, 27, 29, 31). */
+import { sql } from 'drizzle-orm';
 import { index, integer, jsonb, pgTable, text } from 'drizzle-orm/pg-core';
 
 import { id, instant } from './columns';
@@ -32,7 +33,13 @@ export const uploads = pgTable(
     /** When the object that uses it last let go of it; unreferenced Uploads go after 24 hours. */
     releasedAt: instant('released_at'),
   },
-  (t) => [index('uploads_reader').on(t.reader), index('uploads_cleanup').on(t.confirmedAt, t.releasedAt)],
+  (t) => [
+    index('uploads_reader').on(t.reader, t.requestedAt),
+    index('uploads_released').on(t.releasedAt),
+    index('uploads_unconfirmed')
+      .on(t.requestedAt)
+      .where(sql`${t.confirmedAt} is null`),
+  ],
 );
 
 /** Reports awaiting review, with the reported content as it was (Requirement 31.1). */

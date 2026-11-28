@@ -41,6 +41,8 @@ import { addEntry, openChat } from '../rules/chat';
 import { exchangeStep, lapseExchange, toSwap } from '../rules/exchange';
 import { newId } from '../shared/ids';
 import { loadBooks } from './catalogue';
+import { releaseUpload, useUpload } from './uploads';
+import { isUploadRef } from '../storage/uploads';
 import type { ServiceContext } from './context';
 import { requireReader } from './profile';
 import { localDay } from './zone';
@@ -236,6 +238,8 @@ export function exchangeService(ctx: ServiceContext): Repositories['exchange'] {
           cloth: book.spineColours?.cloth ?? OWN_SPINE.cloth,
           titleColour: book.spineColours?.title ?? OWN_SPINE.title,
         };
+        // a photo the reader uploaded is taken into use; a phone-only URI is kept as it came (decision I64)
+        if (book.coverUri !== undefined && isUploadRef(book.coverUri)) await useUpload(q, me, book.coverUri, ['ownCover', 'paperPhoto']);
         row = { ...base, catalogueId: null, year: null, spine, cover: book.coverUri ? { kind: 'photo', uri: book.coverUri } : null };
       }
       await q.insert(paperBooks).values(row);
@@ -271,7 +275,8 @@ export function exchangeService(ctx: ServiceContext): Repositories['exchange'] {
         .update(swapRequests)
         .set({ state: 'withdrawn' })
         .where(and(eq(swapRequests.book, id), eq(swapRequests.state, 'open')));
-      await q.delete(paperBooks).where(eq(paperBooks.id, id));
+      const [gone] = await q.delete(paperBooks).where(eq(paperBooks.id, id)).returning({ cover: paperBooks.cover });
+      if (gone?.cover?.kind === 'photo') await releaseUpload(q, gone.cover.uri, now());
       ctx.events.invalidate([me], ['exchange']);
     },
 

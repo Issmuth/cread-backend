@@ -15,6 +15,7 @@ import { friendService } from './friend';
 import { friendIds } from '../db/queries/social';
 import { loadStreakState, type Executor } from '../db/queries/streak';
 import { checkpointAnswers, pageLog, readers, savedWords, shelfEntries } from '../db/schema';
+import { releaseUpload } from './uploads';
 import type { ServiceContext } from './context';
 import { localDay, toWall } from './zone';
 
@@ -77,6 +78,17 @@ export function profileService(ctx: ServiceContext): Repositories['profile'] {
           .update(readers)
           .set({ name, nameLower: name.toLowerCase(), face: card.face, onboardingDone: true })
           .where(eq(readers.id, me));
+        // a colour face lets go of the photo Upload, and others see the name's letter again (decision I64)
+        if (card.face.kind === 'colour') {
+          const [row] = await ctx.tx.select({ avatar: readers.avatar }).from(readers).where(eq(readers.id, me));
+          if (row?.avatar.kind === 'photo') {
+            await releaseUpload(ctx.tx, row.avatar.photo, ctx.clock.now());
+            await ctx.tx
+              .update(readers)
+              .set({ avatar: { kind: 'self' } })
+              .where(eq(readers.id, me));
+          }
+        }
       } catch (error) {
         // two readers taking the same free name at once: the unique index decides
         if ((error as { code?: string }).code === UNIQUE_VIOLATION) throw new RepoError('conflict', 'Another member has this name');

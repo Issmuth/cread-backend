@@ -37,7 +37,7 @@ Notes for every task:
     - Keep no reader state in process memory, so instances can be added
     - _Requirements: 1.4, 2.4, 32.2, 33.2, 34.1, 34.2_
 
-- [ ] 2. Database and test harness
+- [x] 2. Database and test harness
   - [x] 2.1 Define the Drizzle schema
     - One schema file per area of the design's data model table, with the listed keys and indexes and `pg_trgm` for catalogue search
     - _Requirements: 32.3, 9.4_
@@ -241,16 +241,16 @@ Notes for every task:
 - [x] 12. Checkpoint - All 22 repositories
   - Ensure all tests pass and the Contract_Suite passes against the Cread_API, ask the user if questions arise.
 
-- [ ] 13. Uploads
-  - [ ] 13.1 Add the R2 client and pre-signed uploads
+- [x] 13. Uploads
+  - [x] 13.1 Add the R2 client and pre-signed uploads
     - `uploads.requestUrl` (JPEG, PNG, WebP, 5 MB, 10 minutes) and `uploads.confirm` with type and size checks, recorded against the reader
     - _Requirements: 27.1, 27.2_
 
-  - [ ] 13.2 Serve Uploads through signed CDN URLs
+  - [x] 13.2 Serve Uploads through signed CDN URLs
     - 7-day signed URLs issued only to readers allowed to see the object; the clean-up of unreferenced Uploads
     - _Requirements: 27.3, 27.4_
 
-  - [ ]* 13.3 Write property test for upload privacy
+  - [x]* 13.3 Write property test for upload privacy
     - **Property 18: Uploads stay private**
     - **Validates: Requirements 27.3, 27.4**
 

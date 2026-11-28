@@ -10,6 +10,8 @@ import pg from 'pg';
 import { createApp } from './api/app';
 import { mountBookText } from './api/books';
 import { mountInvites } from './api/invites';
+import { mountUploads } from './api/uploads';
+import { cdnUploadSigner, r2UploadStore } from './storage/uploads';
 import { createAuth, sessionReader } from './auth/auth';
 import { resendSender } from './auth/email';
 import { mountAuth } from './auth/routes';
@@ -62,6 +64,13 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
       log.debug({ readers, areas }, 'invalidation (no live channel yet)'),
   };
   mountInvites(app, { db, clock: systemClock, authenticate: sessionReader(auth, db), events });
+  const r2 = { endpoint: config.R2_ENDPOINT, accessKeyId: config.R2_ACCESS_KEY_ID, secretAccessKey: config.R2_SECRET_ACCESS_KEY };
+  mountUploads(app, {
+    db,
+    clock: systemClock,
+    authenticate: sessionReader(auth, db),
+    store: r2UploadStore({ ...r2, bucket: config.R2_UPLOADS_BUCKET }),
+  });
   mountRpc(app, {
     db,
     clock: systemClock,
@@ -73,6 +82,7 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
     events,
     jobs: { enqueue: async (job) => log.debug({ job: job.name }, 'job (no queue yet)') },
     allowedCores: config.ALLOWED_CORE_COMMITS,
+    uploads: cdnUploadSigner(config.CDN_BASE_URL, config.CDN_SIGNING_KEY),
   });
 
   const server = serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, (info) =>

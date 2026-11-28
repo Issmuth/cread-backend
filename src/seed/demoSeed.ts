@@ -305,18 +305,16 @@ export async function seedDemo(db: Db, auth: Auth, graph: DemoGraph): Promise<Se
   await db.insert(shelfEntries).values(shelfRows);
   for (const [reader, list] of Object.entries(graph.readerReading)) {
     if (list.length > 0) {
-      await db
-        .insert(readingStates)
-        .values(
-          list.map((s) => ({
-            reader,
-            bookId: s.bookId,
-            furthestPage: s.furthestPage,
-            positionOffset: s.positionOffset,
-            lastTurnAt: s.lastTurnAt ?? null,
-            finishedOn: s.finishedOn ?? null,
-          })),
-        );
+      await db.insert(readingStates).values(
+        list.map((s) => ({
+          reader,
+          bookId: s.bookId,
+          furthestPage: s.furthestPage,
+          positionOffset: s.positionOffset,
+          lastTurnAt: s.lastTurnAt ?? null,
+          finishedOn: s.finishedOn ?? null,
+        })),
+      );
     }
   }
   if (graph.pageLog.length > 0)
@@ -326,15 +324,13 @@ export async function seedDemo(db: Db, auth: Auth, graph: DemoGraph): Promise<Se
 
   // streaks
   const yesterday = addDays(today, -1);
-  await db
-    .insert(streaks)
-    .values({
-      reader: me,
-      freezes: graph.streak.freezes,
-      longest: graph.streak.longest,
-      xpBalance: graph.streak.xpBalance,
-      closedThrough: yesterday,
-    });
+  await db.insert(streaks).values({
+    reader: me,
+    freezes: graph.streak.freezes,
+    longest: graph.streak.longest,
+    xpBalance: graph.streak.xpBalance,
+    closedThrough: yesterday,
+  });
   const days = [
     { reader: me, lit: graph.streak.lit, frozen: graph.streak.frozen },
     ...Object.entries(graph.readerDays).map(([reader, d]) => ({ reader, lit: d.lit, frozen: d.frozen })),
@@ -356,21 +352,19 @@ export async function seedDemo(db: Db, auth: Auth, graph: DemoGraph): Promise<Se
   await db.insert(settings).values({ reader: me, privacy: graph.settings.privacy, notifications: graph.settings.notifications });
 
   // the inbox and the feed, kudos counts from other readers
-  await db
-    .insert(inboxItems)
-    .values(
-      graph.inbox.map((i) => ({
-        id: i.id,
-        reader: me,
-        from: i.from?.id ?? null,
-        kind: i.kind,
-        message: i.message as MessageParts,
-        detail: i.detail ?? null,
-        action: i.action,
-        at: i.createdAt,
-        read: i.read,
-      })),
-    );
+  await db.insert(inboxItems).values(
+    graph.inbox.map((i) => ({
+      id: i.id,
+      reader: me,
+      from: i.from?.id ?? null,
+      kind: i.kind,
+      message: i.message as MessageParts,
+      detail: i.detail ?? null,
+      action: i.action,
+      at: i.createdAt,
+      read: i.read,
+    })),
+  );
   const kudosFrom = (exclude: string, n: number, given: boolean) =>
     [...(given ? [me] : []), ...others.filter((o) => o !== exclude)].slice(0, n);
   for (const f of graph.feed) {
@@ -404,16 +398,14 @@ export async function seedDemo(db: Db, auth: Auth, graph: DemoGraph): Promise<Se
     if (graph.clubs.mine.includes(c.id)) members.add(me);
     const ordered = [...members];
     if (ordered.length > 0) {
-      await db
-        .insert(clubMembers)
-        .values(
-          ordered.map((reader, i) => ({
-            club: c.id,
-            reader,
-            joinedAt: now + i,
-            notifyNewNotes: reader === me ? (graph.clubs.notifyNewNotes[c.id] ?? false) : false,
-          })),
-        );
+      await db.insert(clubMembers).values(
+        ordered.map((reader, i) => ({
+          club: c.id,
+          reader,
+          joinedAt: now + i,
+          notifyNewNotes: reader === me ? (graph.clubs.notifyNewNotes[c.id] ?? false) : false,
+        })),
+      );
     }
   }
   for (const r of graph.readAlongs) {
@@ -450,32 +442,28 @@ export async function seedDemo(db: Db, auth: Auth, graph: DemoGraph): Promise<Se
       endedOn: r.endedOn ?? null,
       winner: r.winner ?? null,
     });
-    await db
-      .insert(raceReaders)
-      .values([
-        ...r.readers.map((x) => ({
-          race: r.id,
-          reader: x.reader.id,
-          joined: true,
-          joinedOn: x.joinedOn ?? r.startedOn ?? null,
-          startPage: x.startPage ?? 0,
-          finishedOn: x.finishedOn ?? null,
-        })),
-        ...r.invited.map((x) => ({ race: r.id, reader: x.id, joined: false })),
-      ]);
+    await db.insert(raceReaders).values([
+      ...r.readers.map((x) => ({
+        race: r.id,
+        reader: x.reader.id,
+        joined: true,
+        joinedOn: x.joinedOn ?? r.startedOn ?? null,
+        startPage: x.startPage ?? 0,
+        finishedOn: x.finishedOn ?? null,
+      })),
+      ...r.invited.map((x) => ({ race: r.id, reader: x.id, joined: false })),
+    ]);
   }
   for (const res of graph.raceResults) {
-    await db
-      .insert(raceResults)
-      .values({
-        race: res.raceId,
-        reader: me,
-        place: res.place,
-        daysFirstToLast: res.daysFirstToLast,
-        xpEarned: res.xpEarned,
-        checkpointsPassed: res.checkpointsPassed,
-        questionsSet: res.questionsSet,
-      });
+    await db.insert(raceResults).values({
+      race: res.raceId,
+      reader: me,
+      place: res.place,
+      daysFirstToLast: res.daysFirstToLast,
+      xpEarned: res.xpEarned,
+      checkpointsPassed: res.checkpointsPassed,
+      questionsSet: res.questionsSet,
+    });
   }
   for (const c of graph.checkpoints.all) {
     // a written Checkpoint belongs to the race on its book that its writer is in
@@ -502,39 +490,35 @@ export async function seedDemo(db: Db, auth: Auth, graph: DemoGraph): Promise<Se
                 (n.author === me && graph.clubs.mine.includes(c.id))),
           )
         : undefined;
-    await db
-      .insert(notes)
-      .values({
-        id: n.id,
-        bookId: n.bookId,
-        page: n.page,
-        author: n.author,
-        audience: n.audience,
-        club: club?.id ?? null,
-        text: n.text,
-        lastPage: n.lastPage === true,
-        createdAt: n.createdAt,
-      });
+    await db.insert(notes).values({
+      id: n.id,
+      bookId: n.bookId,
+      page: n.page,
+      author: n.author,
+      audience: n.audience,
+      club: club?.id ?? null,
+      text: n.text,
+      lastPage: n.lastPage === true,
+      createdAt: n.createdAt,
+    });
     const fans = kudosFrom(n.author, n.kudos.count, n.kudos.given);
     if (fans.length > 0) await db.insert(noteKudos).values(fans.map((reader) => ({ note: n.id, reader })));
   }
 
   // words, places, seals
   if (graph.savedWords.length > 0) {
-    await db
-      .insert(savedWords)
-      .values(
-        graph.savedWords.map((w) => ({
-          reader: me,
-          word: w.word,
-          bookId: w.bookId,
-          page: w.page,
-          savedOn: w.savedOn,
-          due: w.due,
-          rating: 'saved' as const,
-          ratedOn: w.savedOn,
-        })),
-      );
+    await db.insert(savedWords).values(
+      graph.savedWords.map((w) => ({
+        reader: me,
+        word: w.word,
+        bookId: w.bookId,
+        page: w.page,
+        savedOn: w.savedOn,
+        due: w.due,
+        rating: 'saved' as const,
+        ratedOn: w.savedOn,
+      })),
+    );
   }
   for (const p of graph.places.saved)
     await db.insert(savedPlaces).values({ reader: me, name: p.place.name, place: p.place, savedAt: dayInstant(p.savedOn, zone) });

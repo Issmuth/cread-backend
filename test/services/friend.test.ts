@@ -101,7 +101,7 @@ describe('friends and profiles (UI 55.1, 61.1)', () => {
     ]);
     expect(await ok('ada', 'list')).toEqual([
       {
-        reader: { id: id.bo, name: 'BO_reads', avatar: { kind: 'self' } },
+        reader: { id: id.bo, name: 'BO_reads', avatar: { kind: 'letter', letter: 'B' } },
         status: { kind: 'streak', days: 2 },
         readingBookId: 'emma',
         otherBooks: 1,
