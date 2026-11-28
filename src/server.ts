@@ -21,7 +21,9 @@ import { redisRateLimiter } from './api/rateLimit';
 import { createDb } from './db/client';
 import { migrateUnderLock } from './db/migrate';
 import { mountRpc } from './rpc/dispatch';
-import { systemClock } from './services/clock';
+import { adjustableClock, systemClock, type ServerClock } from './services/clock';
+import { syncDevClock } from './dev/devClock';
+import { mountDev } from './dev/routes';
 import { cachedPlaceSearch, venueSearch } from './services/placeSearch';
 import { createServices } from './services/registry';
 import { cdnBookTexts } from './storage/bookText';
@@ -44,6 +46,11 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
   // the schema is current before the first request is served; another instance waits on the lock
   await migrateUnderLock(pool, log);
 
+  // Staging's clock can be pinned through /dev/clock, shared by every instance (decision I72)
+  const devClock = config.ENVIRONMENT === 'staging' ? adjustableClock() : null;
+  const clock: ServerClock = devClock ?? systemClock;
+  const stopClockSync = devClock === null ? () => undefined : await syncDevClock(devClock, redis);
+
   const app = createApp({
     probes: { database: () => pool.query('select 1'), redis: () => redis.ping() },
     version: VERSION,
@@ -59,7 +66,7 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
         : {}),
     },
     resendSender(config.RESEND_API_KEY, config.EMAIL_FROM),
-    systemClock,
+    clock,
   );
   mountAuth(app, auth, log);
   mountBookText(app, db);
@@ -74,23 +81,31 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
   const queue = bullJobQueue(queueConnection);
   const events = hub;
   const { upgradeWebSocket, injectWebSocket } = createNodeWebSocket({ app });
-  mountLive(app, { hub, authenticate: sessionReader(auth, db), clock: systemClock, upgradeWebSocket });
-  mountInvites(app, { db, clock: systemClock, authenticate: sessionReader(auth, db), events });
+  mountLive(app, { hub, authenticate: sessionReader(auth, db), clock: clock, upgradeWebSocket });
+  mountInvites(app, { db, clock: clock, authenticate: sessionReader(auth, db), events });
   const r2 = { endpoint: config.R2_ENDPOINT, accessKeyId: config.R2_ACCESS_KEY_ID, secretAccessKey: config.R2_SECRET_ACCESS_KEY };
-  mountPush(app, { db, clock: systemClock, authenticate: sessionReader(auth, db) });
+  mountPush(app, { db, clock: clock, authenticate: sessionReader(auth, db) });
   mountUploads(app, {
     db,
-    clock: systemClock,
+    clock: clock,
     authenticate: sessionReader(auth, db),
     store: r2UploadStore({ ...r2, bucket: config.R2_UPLOADS_BUCKET }),
   });
+  if (devClock !== null)
+    mountDev(app, {
+      environment: config.ENVIRONMENT,
+      clock: devClock,
+      redis,
+      authenticate: sessionReader(auth, db),
+      enqueue: (job) => queue.enqueue(job),
+    });
   mountRpc(app, {
     db,
-    clock: systemClock,
+    clock: clock,
     log,
     authenticate: sessionReader(auth, db),
     limiter,
-    services: createServices({ auth, limiter, texts: cdnBookTexts(), places: cachedPlaceSearch(venueSearch, () => systemClock.now()) }),
+    services: createServices({ auth, limiter, texts: cdnBookTexts(), places: cachedPlaceSearch(venueSearch, () => clock.now()) }),
     events,
     jobs: queue,
     allowedCores: config.ALLOWED_CORE_COMMITS,
@@ -104,6 +119,7 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
 
   onShutdown(log, [
     () => new Promise<void>((resolve) => server.close(() => resolve())),
+    async () => stopClockSync(),
     () => pool.end(),
     () => queue.close(),
     () => queueConnection.quit(),

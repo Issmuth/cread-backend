@@ -325,12 +325,12 @@ Notes for every task:
     - Hide "Continue with Apple" on the Sign_Up_Screen and Log_In_Screen when `Platform.OS === 'android'`
     - _Requirements: 36.9, 6.2_
 
-- [ ] 17. Staging and the Demo_Seed
-  - [ ] 17.1 Load the Demo_Seed into Staging
+- [x] 17. Staging and the Demo_Seed
+  - [x] 17.1 Load the Demo_Seed into Staging
     - Build the Prototype's sample data with the app's seed builders and write it to the Database, including `corvid@mail.example`
     - _Requirements: 37.1_
 
-  - [ ] 17.2 Add the staging-only dev routes
+  - [x] 17.2 Add the staging-only dev routes
     - `POST /dev/clock` and `POST /dev/next-day` registered only when `ENVIRONMENT=staging`, with the Worker simulating the sample readers' days
     - _Requirements: 37.2, 37.3_
 

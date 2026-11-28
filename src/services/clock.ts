@@ -28,3 +28,23 @@ export function pinnedClock(at: Instant): PinnedClock {
     },
   };
 }
+
+/**
+ * Staging's clock (Requirement 37.2; decision I72): the system clock until pinned, as the Screen_Gallery's
+ * pinned Mock_Clock is; `pinned` says where. Production never makes one.
+ */
+export interface AdjustableClock extends ServerClock {
+  pinned(): Instant | null;
+  pin(at: Instant | null): void;
+}
+
+export function adjustableClock(): AdjustableClock {
+  let at: Instant | null = null;
+  return {
+    now: () => at ?? Date.now(),
+    pinned: () => at,
+    pin: (next) => {
+      at = next;
+    },
+  };
+}

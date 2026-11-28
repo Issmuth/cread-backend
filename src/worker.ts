@@ -4,17 +4,21 @@
  * unit's commit.
  */
 import type { ReaderId } from '@core/domain';
+import { isNotNull } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import pg from 'pg';
 
 import type { Config } from './config/config';
 import type { Logger } from './config/logger';
 import { createDb } from './db/client';
+import { readers } from './db/schema';
 import { bullJobQueue, startJobWorker } from './jobs/queue';
 import { SWEEPS } from './jobs/sweeps';
 import { onShutdown } from './lifecycle';
 import { livePublisher } from './live/hub';
-import { systemClock } from './services/clock';
+import { adjustableClock, systemClock, type ServerClock } from './services/clock';
+import { syncDevClock } from './dev/devClock';
+import { simulateDay } from './dev/simulateDay';
 import { VERSION } from './shared/version';
 import { resendSender } from './auth/email';
 import { pgDump, r2BackupStore, runBackup } from './backup/backup';
@@ -32,6 +36,10 @@ export async function startWorker(config: Config, log: Logger): Promise<void> {
   connection.on('error', (error) => log.warn({ err: error.message }, 'redis error'));
   const publisher = new Redis(config.REDIS_URL);
   publisher.on('error', (error) => log.warn({ err: error.message }, 'redis publisher error'));
+  // Staging's pinned clock, read from Redis as the API instances read it (decision I72)
+  const devClock = config.ENVIRONMENT === 'staging' ? adjustableClock() : null;
+  const clock: ServerClock = devClock ?? systemClock;
+  const stopClockSync = devClock === null ? () => undefined : await syncDevClock(devClock, publisher);
 
   const queue = bullJobQueue(connection);
   const push = expoPushService(config.EXPO_ACCESS_TOKEN);
@@ -65,6 +73,18 @@ export async function startWorker(config: Config, log: Logger): Promise<void> {
     onDemand: {
       'push-send': (data, now) => sendPush({ db, push }, data, now),
       'export-build': (data, now) => buildExport({ db, store, mail }, data, now),
+      ...(devClock === null
+        ? {}
+        : {
+            // Staging's "Next day": the sample readers live it, and every account's screens refresh
+            'dev-next-day': async (data: Readonly<Record<string, unknown>>) => {
+              const lived = await simulateDay(db, Number(data.at));
+              const accounts = (await db.select({ id: readers.id }).from(readers).where(isNotNull(readers.userId))).map((r) => r.id);
+              if (accounts.length > 0)
+                await events.publish(accounts, ['reading', 'race', 'checkpoint', 'league', 'feed', 'friend', 'swap', 'exchange', 'chat']);
+              return lived;
+            },
+          }),
       'account-delete': async (data, now) => {
         const result = await deleteAccount({ db, store }, String(data.reader) as ReaderId, now);
         if (result.told.length > 0)
@@ -72,10 +92,17 @@ export async function startWorker(config: Config, log: Logger): Promise<void> {
         return { deleted: result.deleted };
       },
     },
-    now: () => systemClock.now(),
+    now: () => clock.now(),
     log,
   });
   log.info({ version: VERSION }, 'worker started');
 
-  onShutdown(log, [() => worker.close(), () => queue.close(), () => pool.end(), () => publisher.quit(), () => connection.quit()]);
+  onShutdown(log, [
+    async () => stopClockSync(),
+    () => worker.close(),
+    () => queue.close(),
+    () => pool.end(),
+    () => publisher.quit(),
+    () => connection.quit(),
+  ]);
 }

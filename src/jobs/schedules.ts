@@ -20,8 +20,8 @@ export type ScheduledJob =
   | 'upload-cleanup'
   | 'backup';
 
-/** The jobs the services queue as a call needs them. */
-export type OnDemandJob = 'push-send' | 'export-build' | 'account-delete';
+/** The jobs the services queue as a call needs them; `dev-next-day` exists in Staging only (decision I72). */
+export type OnDemandJob = 'push-send' | 'export-build' | 'account-delete' | 'dev-next-day';
 
 export type JobName = ScheduledJob | OnDemandJob;
 

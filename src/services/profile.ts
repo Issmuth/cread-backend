@@ -74,10 +74,7 @@ export function profileService(ctx: ServiceContext): Repositories['profile'] {
       const name = checkTrimmed(card.name);
       if (await isTaken(ctx.tx, name, me)) throw new RepoError('conflict', 'Another member has this name');
       try {
-        await ctx.tx
-          .update(readers)
-          .set({ name, nameLower: name.toLowerCase(), face: card.face })
-          .where(eq(readers.id, me));
+        await ctx.tx.update(readers).set({ name, nameLower: name.toLowerCase(), face: card.face }).where(eq(readers.id, me));
         // a colour face lets go of the photo Upload, and others see the name's letter again (decision I64)
         if (card.face.kind === 'colour') {
           const [row] = await ctx.tx.select({ avatar: readers.avatar }).from(readers).where(eq(readers.id, me));

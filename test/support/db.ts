@@ -39,18 +39,8 @@ export async function truncateAll(test: TestDb): Promise<void> {
 }
 
 /** The catalogue's tables, which the Ingest_Tool fills and a test may keep between tests. */
-export const CATALOGUE_TABLES = [
-  'books',
-  'book_versions',
-  'drawers',
-  'featured',
-  'first_books',
-  'seal_defs',
-  'dictionary',
-  'venues',
-  'hunts',
-  'checkpoints',
-];
+export { CATALOGUE_TABLES } from '../../src/seed/loadDemo';
+import { CATALOGUE_TABLES } from '../../src/seed/loadDemo';
 
 /**
  * Empties every table but the catalogue's, keeping the Migrations; written Checkpoints and carried hunts
