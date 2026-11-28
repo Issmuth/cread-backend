@@ -104,7 +104,7 @@ Notes for every task:
     - `HttpRepositories` from `REPO_METHODS`, `{ ok, value | error }` decoding to `RepoError`, read retries on `unavailable`, `401` sign-out, `X-Time-Zone` and `X-Cread-Core` headers, Session_Token in `expo-secure-store`
     - _Requirements: 36.1, 36.3_
 
-  - [ ] 5.3 Run the contract cases against the Cread_API
+  - [x] 5.3 Run the contract cases against the Cread_API
     - A Vitest runner that builds the Client_Adapter over an in-process fetch to the Hono app with the Demo_Seed loaded; unimplemented services fail with their names listed
     - Refused rules reject with the Reference_Implementation's codes; a disagreement is settled by the `cread-ui-port` requirements and the losing side fixed; a submodule pin change merges only with the suite passing
     - _Requirements: 2.5, 5.4, 35.2, 35.3, 38.3_
