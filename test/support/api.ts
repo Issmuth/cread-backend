@@ -19,6 +19,7 @@ import { mountInvites } from '../../src/api/invites';
 import { createLogger } from '../../src/config/logger';
 import { mountRpc } from '../../src/rpc/dispatch';
 import { pinnedClock, type PinnedClock } from '../../src/services/clock';
+import { cachedPlaceSearch, venueSearch } from '../../src/services/placeSearch';
 import { createServices } from '../../src/services/registry';
 import type { BookTextLoader } from '../../src/storage/bookText';
 import { DEMO_NOW, DEMO_ZONE } from './context';
@@ -83,7 +84,7 @@ export function testApi(test: TestDb): TestApi {
     log,
     authenticate: sessionReader(auth, test.db),
     limiter,
-    services: createServices({ auth, limiter, texts: vendoredBookTexts }),
+    services: createServices({ auth, limiter, texts: vendoredBookTexts, places: cachedPlaceSearch(venueSearch, () => clock.now()) }),
     events: { publish: async (readers, areas) => void published.push({ readers, areas }) },
     jobs: { enqueue: async (job) => void enqueued.push(job) },
     allowedCores: [TEST_CORE],

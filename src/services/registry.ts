@@ -5,6 +5,7 @@
 import type { RateLimiter } from '../api/rateLimit';
 import type { Auth } from '../auth/auth';
 import type { BookTextLoader } from '../storage/bookText';
+import type { PlaceSearch } from './placeSearch';
 import type { ServiceRegistry } from '../rpc/dispatch';
 import { authService } from './auth';
 import { catalogueService } from './catalogue';
@@ -15,6 +16,7 @@ import { friendService } from './friend';
 import { inboxService } from './inbox';
 import { leagueService } from './league';
 import { noteService } from './note';
+import { placeService } from './place';
 import { profileService } from './profile';
 import { questService } from './quest';
 import { raceService } from './race';
@@ -23,11 +25,13 @@ import { sealService } from './seal';
 import { settingsService } from './settings';
 import { shelfService } from './shelf';
 import { streakService } from './streak';
+import { wordService } from './word';
 
 export interface ServiceDeps {
   readonly auth: Auth;
   readonly limiter: RateLimiter;
   readonly texts: BookTextLoader;
+  readonly places: PlaceSearch;
 }
 
 export function createServices(deps: ServiceDeps): ServiceRegistry {
@@ -48,6 +52,8 @@ export function createServices(deps: ServiceDeps): ServiceRegistry {
     feed: feedService,
     note: noteService,
     club: clubService(deps),
+    word: wordService,
+    place: placeService(deps),
     checkpoint: checkpointService(deps),
   };
 }

@@ -11,6 +11,8 @@ export const dictionary = pgTable('dictionary', {
   word: text('word').primaryKey(),
   pos: text('pos').notNull(),
   definition: text('definition').notNull(),
+  /** The "On this page:" line the dictionary card shows (UI Requirement 38.2). */
+  context: text('context').notNull().default(''),
 });
 
 export const savedWords = pgTable(

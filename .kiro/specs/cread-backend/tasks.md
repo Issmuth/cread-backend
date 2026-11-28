@@ -218,6 +218,7 @@ Notes for every task:
 
   - [ ] 10.6 Implement the WordRepo and PlaceRepo services
     - Load the dictionary dataset chosen in Open question 2; saved words with the Word_Scheduler; place search through the provider of Open question 3 with a 24-hour cache; saved and club places
+    - Done except the dataset and provider loads (open questions 2 and 3): the WordRepo and PlaceRepo are served, the dictionary and places from the app's seed behind a PlaceSearch interface with the 24-hour cache (decision I59)
     - _Requirements: 18.1, 18.2, 18.3, 23.1, 23.2_
 
   - [ ]* 10.7 Write property test for blocking

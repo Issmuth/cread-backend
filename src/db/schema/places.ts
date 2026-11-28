@@ -24,3 +24,13 @@ export const placeCache = pgTable('place_cache', {
   results: jsonb('results').$type<PublicPlace[]>().notNull(),
   at: instant('at').notNull(),
 });
+
+/**
+ * Public places a place search finds while no places service is chosen (open question 3; decision I59):
+ * the Prototype's venues, imported with the catalogue.
+ */
+export const venues = pgTable('venues', {
+  name: text('name').primaryKey(),
+  street: text('street').notNull(),
+  type: text('type').$type<PublicPlace['type']>().notNull(),
+});

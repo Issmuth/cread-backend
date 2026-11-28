@@ -8,11 +8,11 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-import type { ContentVariant, DrawerId, Hex, HuntLine, Seal } from '@core/domain';
+import type { ContentVariant, DictionaryEntry, DrawerId, Hex, HuntLine, PublicPlace, Seal } from '@core/domain';
 import { spineWidth } from '@core/engines/bookArt';
 
 import type { DrawerEntry } from '../../src/db/schema';
-import { drawers, featured, firstBooks, hunts, sealDefs } from '../../src/db/schema';
+import { dictionary, drawers, featured, firstBooks, hunts, sealDefs, venues } from '../../src/db/schema';
 import { huntLineId } from '../../src/db/queries/hunt';
 import { coverStrip, loadRgb } from './art';
 import { publishBook, type PublishDeps, type PublishResult } from './publish';
@@ -41,6 +41,8 @@ export interface CatalogueExport {
   readonly bundled: readonly { readonly id: string; readonly gutenbergId: number; readonly pages: number }[];
   readonly seals: readonly Omit<Seal, 'progress' | 'pressed'>[];
   readonly hunt: readonly Omit<HuntLine, 'found'>[];
+  readonly dictionary: readonly DictionaryEntry[];
+  readonly venues: readonly PublicPlace[];
 }
 
 /**
@@ -135,6 +137,13 @@ export async function importCatalogue(deps: PublishDeps, options: ImportOptions)
     // the curated hunt, from the first week; later weeks carry it forward until a new one is curated (decision I55)
     const lines = data.hunt.map((l) => ({ ...l, id: huntLineId(FEATURED_SINCE, l.id) }));
     await tx.insert(hunts).values({ week: FEATURED_SINCE, lines }).onConflictDoUpdate({ target: hunts.week, set: { lines } });
+    // the Prototype's dictionary and venues until a dataset and a places service are chosen (decision I59)
+    for (const entry of data.dictionary) {
+      const row = { word: entry.word.trim().toLowerCase(), pos: entry.pos, definition: entry.definition, context: entry.context };
+      await tx.insert(dictionary).values(row).onConflictDoUpdate({ target: dictionary.word, set: row });
+    }
+    await tx.delete(venues);
+    if (data.venues.length > 0) await tx.insert(venues).values([...data.venues]);
   });
   return report;
 }

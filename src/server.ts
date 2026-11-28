@@ -18,6 +18,7 @@ import { createDb } from './db/client';
 import { migrateUnderLock } from './db/migrate';
 import { mountRpc } from './rpc/dispatch';
 import { systemClock } from './services/clock';
+import { cachedPlaceSearch, venueSearch } from './services/placeSearch';
 import { createServices } from './services/registry';
 import { cdnBookTexts } from './storage/bookText';
 import type { Config } from './config/config';
@@ -67,7 +68,7 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
     log,
     authenticate: sessionReader(auth, db),
     limiter,
-    services: createServices({ auth, limiter, texts: cdnBookTexts() }),
+    services: createServices({ auth, limiter, texts: cdnBookTexts(), places: cachedPlaceSearch(venueSearch, () => systemClock.now()) }),
     // the Live_Channel (task 14) and the Job_Queue (task 15) replace these
     events,
     jobs: { enqueue: async (job) => log.debug({ job: job.name }, 'job (no queue yet)') },
