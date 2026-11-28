@@ -1,0 +1,1 @@
+ALTER TABLE "cohort_members" ADD COLUMN "seat" integer DEFAULT 0 NOT NULL;

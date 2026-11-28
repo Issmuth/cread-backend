@@ -7,6 +7,7 @@ import type { Auth } from '../auth/auth';
 import type { ServiceRegistry } from '../rpc/dispatch';
 import { authService } from './auth';
 import { catalogueService } from './catalogue';
+import { leagueService } from './league';
 import { profileService } from './profile';
 import { readingService } from './reading';
 import { shelfService } from './shelf';
@@ -25,5 +26,6 @@ export function createServices(deps: ServiceDeps): ServiceRegistry {
     shelf: shelfService,
     reading: readingService,
     streak: streakService,
+    league: leagueService,
   };
 }

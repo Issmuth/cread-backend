@@ -57,6 +57,13 @@
       "when": 1795832067931,
       "tag": "0007_fractional_minutes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795832690766,
+      "tag": "0008_cohort_seats",
+      "breakpoints": true
     }
   ]
 }

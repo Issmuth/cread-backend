@@ -26,6 +26,7 @@ import { and, asc, desc, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm
 import { bookCheckpoints, standingIn } from '../db/queries/checkpoints';
 import { minutesOn, pagesOn, readingPace, xpBetween } from '../db/queries/daily';
 import { dailyQuests, localDayBounds } from '../db/queries/quests';
+import { addXp, XP_PER_PAGE } from '../db/queries/xp';
 import { readerSummaries } from '../db/queries/readers';
 import { ensureReadingState, moveToFrontOfReading, requireBook } from '../db/queries/shelves';
 import { friendIds } from '../db/queries/social';
@@ -146,6 +147,8 @@ export function readingService(ctx: ServiceContext): Repositories['reading'] {
             target: [activeMinutes.reader, activeMinutes.day],
             set: { minutes: sql`${activeMinutes.minutes} + ${added * pace}` },
           });
+        // pages earn league XP and the XP_Balance (Requirement 14.1, decision I46)
+        await addXp(q, me, added * XP_PER_PAGE, 'pages', now, ctx.zone);
         const before = await loadStreakState(q, me);
         const after = recordPagesRead(before, await pagesOn(q, me, day), ctx.dailyGoal, toWall(now, ctx.zone));
         await saveStreakState(q, me, before, after);

@@ -96,7 +96,7 @@ export function profileService(ctx: ServiceContext): Repositories['profile'] {
       const today = localDay(now, ctx.zone);
       const [card, league, streak, friends, finished, pages, checkpoints, due] = await Promise.all([
         readerCard(ctx.tx, me),
-        leagueStanding(ctx.tx, me, now),
+        leagueStanding(ctx.tx, me, now, ctx.zone),
         loadStreakState(ctx.tx, me),
         friendIds(ctx.tx, me),
         ctx.tx

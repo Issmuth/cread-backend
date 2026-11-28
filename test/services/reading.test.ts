@@ -138,7 +138,8 @@ describe('the reader’s place and day (Requirements 12.1, 12.4)', () => {
       pagesRead: 8,
       currentBookId: 'oz',
       activeMinutes: 12,
-      xpEarned: 0,
+      // 2 XP a page (decision I46)
+      xpEarned: 16,
       readingPace: 1.5,
     });
   });

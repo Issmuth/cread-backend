@@ -27,6 +27,8 @@ export const cohortMembers = pgTable(
       .notNull()
       .references(() => readers.id, { onDelete: 'cascade' }),
     xp: integer('xp').notNull().default(0),
+    /** The order readers joined the cohort in: equal XP keeps it (UI 49.5, Reference_Implementation). */
+    seat: integer('seat').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.cohort, t.reader] }), uniqueIndex('cohort_members_reader').on(t.reader)],
 );

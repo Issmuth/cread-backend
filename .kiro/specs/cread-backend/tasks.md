@@ -171,7 +171,7 @@ Notes for every task:
     - **Validates: Requirements 13.2**
 
 - [ ] 9. Leagues, races, checkpoints, quests and seals
-  - [ ] 9.1 Implement the LeagueRepo service and the week-close rule
+  - [x] 9.1 Implement the LeagueRepo service and the week-close rule
     - Cohorts of up to 30 by time zone, XP from pages and Checkpoints, ranking, the move rule (top 10 with XP up, 26 and below down), XP reset, last-week card, Inbox_Items, re-forming
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 8.4_
 
