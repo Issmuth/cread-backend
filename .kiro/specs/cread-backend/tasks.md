@@ -221,11 +221,11 @@ Notes for every task:
     - Done except the dataset and provider loads (open questions 2 and 3): the WordRepo and PlaceRepo are served, the dictionary and places from the app's seed behind a PlaceSearch interface with the 24-hour cache (decision I59)
     - _Requirements: 18.1, 18.2, 18.3, 23.1, 23.2_
 
-  - [ ]* 10.7 Write property test for blocking
+  - [x]* 10.7 Write property test for blocking
     - **Property 11: Blocking hides both ways**
     - **Validates: Requirements 17.2, 20.3, 20.6**
 
-- [ ] 11. Exchange, swaps and chat
+- [x] 11. Exchange, swaps and chat
   - [x] 11.1 Implement the ExchangeRepo service
     - Paper_Shelves visible to friends and club mates, add, update, remove, browse, their shelf, asks with the request limits, withdraw, answer, handovers moving books in one transaction
     - _Requirements: 21.1, 21.2, 21.3, 21.5_
@@ -234,7 +234,7 @@ Notes for every task:
     - Swaps, call off, real two-member chat with proposals, agreements and meet places, chat close and read-only week, message limits; request and swap lapse shared by the Worker and the services
     - _Requirements: 21.4, 22.1, 22.2, 22.4, 22.5, 30.4_
 
-  - [ ]* 11.3 Write property test for exchange invariants
+  - [x]* 11.3 Write property test for exchange invariants
     - **Property 10: Exchange invariants under concurrency**
     - **Validates: Requirements 21.3, 21.4, 21.5**
 
