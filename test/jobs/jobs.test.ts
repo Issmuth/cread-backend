@@ -11,7 +11,7 @@ import { and, eq } from 'drizzle-orm';
 import fc from 'fast-check';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { hunts, readAlongMembers, readingStates, streaks } from '../../src/db/schema';
+import { hunts, readAlongMembers, readers, readingStates, streaks } from '../../src/db/schema';
 import { weekOf } from '../../src/db/queries/hunt';
 import { SCHEDULED_JOBS, SCHEDULES } from '../../src/jobs/schedules';
 import { SWEEPS, type SweepDeps } from '../../src/jobs/sweeps';
@@ -152,6 +152,11 @@ describe('Scheduled sweeps (Requirements 13.3, 14.3, 15.5, 16.3, 19.4, 21.4, 27.
     });
     // the next morning is a new notice
     expect(await run('daily-part-notice', at(localDay(GRAPH.demoInstant + 2 * DAY, GRAPH.zone), '08:30'))).toBe(1);
+    // and it follows the morning time the phone chose (decision I70)
+    await test.db.update(readers).set({ dailyPartTime: '07:00' }).where(eq(readers.id, GRAPH.userId));
+    const third = localDay(GRAPH.demoInstant + 3 * DAY, GRAPH.zone);
+    expect(await run('daily-part-notice', at(third, '06:30'))).toBe(0);
+    expect(await run('daily-part-notice', at(third, '07:05'))).toBe(1);
   });
 
   it('fixes the coming week’s hunt before the week starts', async () => {

@@ -31,6 +31,8 @@ export interface SessionReader {
   readonly timeZone: string;
   /** The daily goal stored for them (decision I39). */
   readonly dailyGoal?: number;
+  /** The Daily parts morning time stored for them (decision I70). */
+  readonly dailyPartTime?: string;
 }
 
 /** Resolves a bearer Session_Token; null for a missing, expired or revoked one. Implemented by the Auth_Service. */
@@ -73,6 +75,15 @@ const bodySchema = z.object({ args: z.array(z.unknown()) });
 export const DEFAULT_DAILY_GOAL = 20;
 
 /** A daily goal the app may send: whole pages from 1 to 500. */
+/** The Daily parts morning times the app offers (decision I70). */
+export const DAILY_PART_TIMES = ['07:00', '08:00', '09:00'] as const;
+export const DEFAULT_DAILY_PART_TIME = '08:00';
+
+/** `X-Daily-Part-Time`: one of the app's morning times, or undefined. */
+export function parseDailyPartTime(sent: string | undefined): string | undefined {
+  return sent !== undefined && (DAILY_PART_TIMES as readonly string[]).includes(sent) ? sent : undefined;
+}
+
 export function parseDailyGoal(sent: string | undefined): number | undefined {
   if (sent === undefined || !/^\d{1,3}$/.test(sent)) return undefined;
   const n = Number(sent);
@@ -148,11 +159,17 @@ async function dispatch(c: Context, deps: DispatchDeps): Promise<Response> {
   const zone = sentZone !== undefined && isTimeZone(sentZone) ? sentZone : (session?.timeZone ?? DEFAULT_ZONE);
   const storedGoal = session?.dailyGoal ?? DEFAULT_DAILY_GOAL;
   const dailyGoal = parseDailyGoal(c.req.header('x-daily-goal')) ?? storedGoal;
+  const storedPartTime = session?.dailyPartTime ?? DEFAULT_DAILY_PART_TIME;
+  const dailyPartTime = parseDailyPartTime(c.req.header('x-daily-part-time')) ?? storedPartTime;
   // what changed about the reader's phone, recorded with the call (Requirement 8.2, decision I39)
   const phoneChanges =
     session === null
       ? {}
-      : { ...(zone !== session.timeZone ? { timeZone: zone } : {}), ...(dailyGoal !== storedGoal ? { dailyGoal } : {}) };
+      : {
+          ...(zone !== session.timeZone ? { timeZone: zone } : {}),
+          ...(dailyGoal !== storedGoal ? { dailyGoal } : {}),
+          ...(dailyPartTime !== storedPartTime ? { dailyPartTime } : {}),
+        };
 
   let body: unknown;
   try {

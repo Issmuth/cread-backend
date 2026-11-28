@@ -141,10 +141,16 @@ export function sessionReader(auth: Auth, db: Db) {
     const found = await auth.api.getSession({ headers: new Headers({ authorization: `Bearer ${token}` }) });
     if (found === null) return null;
     const [row] = await db
-      .select({ id: readers.id, timeZone: readers.timeZone, dailyGoal: readers.dailyGoal, deletedAt: readers.deletedAt })
+      .select({
+        id: readers.id,
+        timeZone: readers.timeZone,
+        dailyGoal: readers.dailyGoal,
+        dailyPartTime: readers.dailyPartTime,
+        deletedAt: readers.deletedAt,
+      })
       .from(readers)
       .where(eq(readers.userId, found.user.id));
     if (row === undefined || row.deletedAt !== null) return null;
-    return { reader: row.id, timeZone: row.timeZone, dailyGoal: row.dailyGoal };
+    return { reader: row.id, timeZone: row.timeZone, dailyGoal: row.dailyGoal, dailyPartTime: row.dailyPartTime };
   };
 }

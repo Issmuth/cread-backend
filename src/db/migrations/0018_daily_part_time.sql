@@ -1,0 +1,1 @@
+ALTER TABLE "readers" ADD COLUMN "daily_part_time" text DEFAULT '08:00' NOT NULL;

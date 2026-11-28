@@ -30,6 +30,8 @@ export const readers = pgTable(
     onboardingDone: boolean('onboarding_done').notNull().default(false),
     /** Pages a day that light the day (UI 23.4), sent by the app in `X-Daily-Goal` (decision I39). */
     dailyGoal: integer('daily_goal').notNull().default(20),
+    /** The phone's Daily parts morning time, `07:00`, `08:00` or `09:00` (decision I70). */
+    dailyPartTime: text('daily_part_time').notNull().default('08:00'),
     /** An email change awaiting confirmation from the new address (Requirement 6.4). */
     pendingEmail: text('pending_email'),
     createdAt: instant('created_at').notNull(),

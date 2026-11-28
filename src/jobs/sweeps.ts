@@ -158,17 +158,24 @@ const readAlongNotice: Sweep = async (deps, now) => {
   return sent;
 };
 
-/** The morning Daily parts notification, once a Local_Day for each book with Daily parts on (Requirement 29.2). */
+/** The morning Daily parts notification, once a Local_Day for each book with Daily parts on, from the reader's morning time (Requirement 29.2). */
 const dailyPartNotice: Sweep = async (deps, now) => {
   const rows = await deps.db
-    .select({ reader: readingStates.reader, bookId: readingStates.bookId, title: books.title, zone: readers.timeZone })
+    .select({
+      reader: readingStates.reader,
+      bookId: readingStates.bookId,
+      title: books.title,
+      zone: readers.timeZone,
+      time: readers.dailyPartTime,
+    })
     .from(readingStates)
     .innerJoin(readers, eq(readers.id, readingStates.reader))
     .innerJoin(books, eq(books.id, readingStates.bookId))
     .where(and(eq(readingStates.dailyParts, true), isNull(readingStates.finishedOn)));
   let sent = 0;
   for (const r of rows) {
-    if (localHour(now, r.zone) < NOTICE_HOUR) continue;
+    // the reader's morning time from the phone, 08:00 until it says (decision I70)
+    if (localHour(now, r.zone) < Number(r.time.slice(0, 2))) continue;
     const day = localDay(now, r.zone);
     const job: JobRequest = {
       name: 'push-send',

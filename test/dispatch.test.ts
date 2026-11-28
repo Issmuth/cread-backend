@@ -197,6 +197,15 @@ describe('RPC dispatcher (Requirements 4, 5)', () => {
     expect(row?.goal).toBe(40);
   });
 
+  it('records the Daily parts morning time the phone sends, only one the app offers (decision I70)', async () => {
+    const h = harness(streakService({ friendStreak: async () => 'ok' }));
+    const time = async () => (await test.db.select({ t: readers.dailyPartTime }).from(readers).where(eq(readers.id, 'r-1')))[0]?.t;
+    await call(h.app, '/rpc/streak/friendStreak', ['x'], { 'x-daily-part-time': '06:30' });
+    expect(await time()).toBe('08:00');
+    await call(h.app, '/rpc/streak/friendStreak', ['x'], { 'x-daily-part-time': '07:00' });
+    expect(await time()).toBe('07:00');
+  });
+
   it('retries a serialization conflict and succeeds', async () => {
     let attempts = 0;
     const h = harness(

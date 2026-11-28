@@ -127,6 +127,13 @@
       "when": 1795867940785,
       "tag": "0017_account_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795870289460,
+      "tag": "0018_daily_part_time",
+      "breakpoints": true
     }
   ]
 }
