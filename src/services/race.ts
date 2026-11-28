@@ -81,17 +81,15 @@ export function raceService(ctx: ServiceContext): Repositories['race'] {
 
       const now = ctx.clock.now();
       const id = newId('race');
-      await q
-        .insert(races)
-        .values({
-          id,
-          bookId: input.bookId,
-          startedBy: me,
-          length: input.length,
-          rules: { ...input.rules },
-          state: 'waiting',
-          createdAt: now,
-        });
+      await q.insert(races).values({
+        id,
+        bookId: input.bookId,
+        startedBy: me,
+        length: input.length,
+        rules: { ...input.rules },
+        state: 'waiting',
+        createdAt: now,
+      });
       // the creator's race pages count from the page they are on now (Even start)
       const standing = await standingIn(q, me, input.bookId);
       await q

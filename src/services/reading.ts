@@ -28,6 +28,7 @@ import { minutesOn, pagesOn, readingPace, xpBetween } from '../db/queries/daily'
 import { dailyQuests, localDayBounds } from '../db/queries/quests';
 import { addXp, XP_PER_PAGE } from '../db/queries/xp';
 import { readerSummaries } from '../db/queries/readers';
+import { sealOfFinish } from '../db/queries/seals';
 import { ensureReadingState, moveToFrontOfReading, requireBook } from '../db/queries/shelves';
 import { friendIds } from '../db/queries/social';
 import { loadStreakState, saveStreakState, type Executor } from '../db/queries/streak';
@@ -331,6 +332,13 @@ export function readingService(ctx: ServiceContext): Repositories['reading'] {
       const checkpoints = await bookCheckpoints(q, me, bookId);
       const standings = await raceStandings(q, me, bookId, false);
       const mine = standings?.standings.find((s) => s.reader === me);
+      // the count seal this finish pressed: the one whose target is the finish's place on Finished (UI 45.7)
+      const shelf = await q
+        .select({ bookId: shelfEntries.bookId })
+        .from(shelfEntries)
+        .where(and(eq(shelfEntries.reader, me), eq(shelfEntries.shelf, 'finished')))
+        .orderBy(asc(shelfEntries.position), asc(shelfEntries.addedAt));
+      const seal = await sealOfFinish(q, me, shelf.findIndex((s) => s.bookId === bookId) + 1);
       const [lastPage] = await q
         .select({ id: notes.id })
         .from(notes)
@@ -348,6 +356,7 @@ export function readingService(ctx: ServiceContext): Repositories['reading'] {
         ...(standings !== undefined && mine !== undefined
           ? { racePlace: 1 + standings.standings.filter((s) => s.gate.racePosition > mine.gate.racePosition).length }
           : {}),
+        ...(seal !== undefined ? { seal } : {}),
         lastPageNoteLeft: lastPage !== undefined,
       };
     },

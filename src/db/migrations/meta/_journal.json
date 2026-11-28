@@ -64,6 +64,13 @@
       "when": 1795832690766,
       "tag": "0008_cohort_seats",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795833733429,
+      "tag": "0009_seal_defs",
+      "breakpoints": true
     }
   ]
 }

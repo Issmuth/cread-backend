@@ -11,8 +11,10 @@ import { catalogueService } from './catalogue';
 import { checkpointService } from './checkpoint';
 import { leagueService } from './league';
 import { profileService } from './profile';
+import { questService } from './quest';
 import { raceService } from './race';
 import { readingService } from './reading';
+import { sealService } from './seal';
 import { shelfService } from './shelf';
 import { streakService } from './streak';
 
@@ -32,6 +34,8 @@ export function createServices(deps: ServiceDeps): ServiceRegistry {
     streak: streakService,
     league: leagueService,
     race: raceService,
+    quest: questService,
+    seal: sealService,
     checkpoint: checkpointService(deps),
   };
 }

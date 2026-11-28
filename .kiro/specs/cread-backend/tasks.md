@@ -183,7 +183,7 @@ Notes for every task:
     - Close at the end date, results and seals, shared by the Worker and RaceRepo
     - _Requirements: 15.5, 30.4_
 
-  - [ ] 9.4 Implement the QuestRepo and SealRepo services
+  - [x] 9.4 Implement the QuestRepo and SealRepo services
     - Daily, together and monthly quests from the page log; the weekly hunt and found lines; the 24 seals with pressed dates, Inbox_Items and Feed_Items
     - _Requirements: 16.1, 16.2, 24.1, 24.2_
 

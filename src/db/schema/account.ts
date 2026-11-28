@@ -1,11 +1,30 @@
 /** Seals, the inbox and settings: per-reader records the RPC_Routes read and the rules write. */
-import type { InboxAction, InboxKind, MessageParts, NotificationSettings, PrivacySettings } from '@core/domain';
-import { boolean, index, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
+import type {
+  IconRef,
+  InboxAction,
+  InboxKind,
+  MessageParts,
+  NotificationSettings,
+  PrivacySettings,
+  SealFamily,
+  SealTone,
+} from '@core/domain';
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
 
 import { id, instant, isoDate } from './columns';
 import { readers } from './readers';
 
 /** Pressed seals with their date (Requirement 24); progress is computed. */
+/** The 24 Wax_Seals (UI Requirement 62.1), imported from the app's catalogue export, in family order. */
+export const sealDefs = pgTable('seal_defs', {
+  id: text('id').primaryKey(),
+  family: text('family').$type<SealFamily>().notNull(),
+  emblem: text('emblem').$type<IconRef>().notNull(),
+  tone: text('tone').$type<SealTone>().notNull(),
+  target: integer('target').notNull(),
+  position: integer('position').notNull(),
+});
+
 export const sealsPressed = pgTable(
   'seals_pressed',
   {

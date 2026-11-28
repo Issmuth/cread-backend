@@ -8,11 +8,12 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-import type { ContentVariant, DrawerId, Hex } from '@core/domain';
+import type { ContentVariant, DrawerId, Hex, HuntLine, Seal } from '@core/domain';
 import { spineWidth } from '@core/engines/bookArt';
 
 import type { DrawerEntry } from '../../src/db/schema';
-import { drawers, featured, firstBooks } from '../../src/db/schema';
+import { drawers, featured, firstBooks, hunts, sealDefs } from '../../src/db/schema';
+import { huntLineId } from '../../src/db/queries/hunt';
 import { coverStrip, loadRgb } from './art';
 import { publishBook, type PublishDeps, type PublishResult } from './publish';
 import { buildText, sourceFileName } from './text';
@@ -38,6 +39,8 @@ export interface CatalogueExport {
   readonly featured: readonly { readonly variant: ContentVariant; readonly theme: string; readonly bookIds: readonly string[] }[];
   readonly firstBooks: readonly { readonly variant: ContentVariant; readonly bookIds: readonly string[] }[];
   readonly bundled: readonly { readonly id: string; readonly gutenbergId: number; readonly pages: number }[];
+  readonly seals: readonly Omit<Seal, 'progress' | 'pressed'>[];
+  readonly hunt: readonly Omit<HuntLine, 'found'>[];
 }
 
 /**
@@ -127,6 +130,11 @@ export async function importCatalogue(deps: PublishDeps, options: ImportOptions)
       .values(data.featured.map((f) => ({ variant: f.variant, week: FEATURED_SINCE, theme: f.theme, bookIds: [...f.bookIds] })));
     await tx.delete(firstBooks);
     await tx.insert(firstBooks).values(data.firstBooks.map((f) => ({ variant: f.variant, bookIds: [...f.bookIds] })));
+    await tx.delete(sealDefs);
+    await tx.insert(sealDefs).values(data.seals.map((seal, position) => ({ ...seal, position })));
+    // the curated hunt, from the first week; later weeks carry it forward until a new one is curated (decision I55)
+    const lines = data.hunt.map((l) => ({ ...l, id: huntLineId(FEATURED_SINCE, l.id) }));
+    await tx.insert(hunts).values({ week: FEATURED_SINCE, lines }).onConflictDoUpdate({ target: hunts.week, set: { lines } });
   });
   return report;
 }
