@@ -24,6 +24,7 @@ import { mountRpc } from './rpc/dispatch';
 import { adjustableClock, systemClock, type ServerClock } from './services/clock';
 import { syncDevClock } from './dev/devClock';
 import { mountDev } from './dev/routes';
+import { errorReporterOf } from './ops/reporting';
 import { cachedPlaceSearch, venueSearch } from './services/placeSearch';
 import { createServices } from './services/registry';
 import { cdnBookTexts } from './storage/bookText';
@@ -51,9 +52,16 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
   const clock: ServerClock = devClock ?? systemClock;
   const stopClockSync = devClock === null ? () => undefined : await syncDevClock(devClock, redis);
 
+  const reporter = errorReporterOf(config, () => clock.now(), log);
+  process.on('unhandledRejection', (reason) => reporter.report(reason, { where: 'unhandledRejection' }));
   const app = createApp({
     probes: { database: () => pool.query('select 1'), redis: () => redis.ping() },
     version: VERSION,
+    httpsOnly: config.ENVIRONMENT !== 'development',
+    onError: (error, path) => {
+      log.error({ err: error, route: path }, 'request failed');
+      reporter.report(error, { route: path });
+    },
   });
   const db = createDb(pool);
   const auth = createAuth(
@@ -109,6 +117,7 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
     events,
     jobs: queue,
     allowedCores: config.ALLOWED_CORE_COMMITS,
+    report: reporter,
     uploads: cdnUploadSigner(config.CDN_BASE_URL, config.CDN_SIGNING_KEY),
   });
 

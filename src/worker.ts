@@ -18,6 +18,7 @@ import { onShutdown } from './lifecycle';
 import { livePublisher } from './live/hub';
 import { adjustableClock, systemClock, type ServerClock } from './services/clock';
 import { syncDevClock } from './dev/devClock';
+import { errorReporterOf } from './ops/reporting';
 import { simulateDay } from './dev/simulateDay';
 import { VERSION } from './shared/version';
 import { resendSender } from './auth/email';
@@ -41,6 +42,8 @@ export async function startWorker(config: Config, log: Logger): Promise<void> {
   const clock: ServerClock = devClock ?? systemClock;
   const stopClockSync = devClock === null ? () => undefined : await syncDevClock(devClock, publisher);
 
+  const reporter = errorReporterOf(config, () => clock.now(), log);
+  process.on('unhandledRejection', (reason) => reporter.report(reason, { where: 'unhandledRejection' }));
   const queue = bullJobQueue(connection);
   const push = expoPushService(config.EXPO_ACCESS_TOKEN);
   const store = r2UploadStore({
@@ -94,6 +97,7 @@ export async function startWorker(config: Config, log: Logger): Promise<void> {
     },
     now: () => clock.now(),
     log,
+    report: reporter,
   });
   log.info({ version: VERSION }, 'worker started');
 

@@ -335,7 +335,7 @@ Notes for every task:
     - _Requirements: 37.2, 37.3_
 
 - [ ] 18. Operations and deployment
-  - [ ] 18.1 Add error tracking and log retention
+  - [x] 18.1 Add error tracking and log retention
     - Report unexpected errors when a DSN is configured; set 30-day log retention, HSTS and HTTPS-only
     - _Requirements: 33.3, 39.1, 39.3_
 

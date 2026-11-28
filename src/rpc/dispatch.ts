@@ -24,6 +24,7 @@ import type { JobRequest, OutsideTransaction, PlainContext, QueryArea, ServiceCo
 import { signUploadRefs, type UploadSigner } from '../storage/uploads';
 import { errorBody, isRepoError, isRetryableConflict, STATUS_OF } from './errors';
 import { findRoute } from './routeTable';
+import type { ErrorReporter } from '../ops/errorReporter';
 
 /** The signed-in reader a Session_Token belongs to, with the time zone stored for them. */
 export interface SessionReader {
@@ -61,6 +62,8 @@ export interface DispatchDeps {
   readonly jobs: JobQueue;
   /** Shared_Core commits (or their prefixes) the API accepts in `X-Cread-Core` (Requirement 4.7). */
   readonly allowedCores: readonly string[];
+  /** Where unexpected errors are reported (decision I73); none without a DSN. */
+  readonly report?: ErrorReporter;
   /** Turns `upload:{key}` references in a reply into signed CDN URLs for its reader (decision I64). */
   readonly uploads?: UploadSigner;
 }
@@ -127,6 +130,7 @@ export function mountRpc(app: Hono, deps: DispatchDeps): void {
         return c.json(error.body as object, error.status as 400);
       }
       deps.log.error({ err: error, route: c.req.path }, 'rpc failed');
+      deps.report?.report(error, { route: `${c.req.param('repo')}.${c.req.param('method')}` });
       return c.json(errorBody('unavailable', 'The service is unavailable'), 500);
     }
   });

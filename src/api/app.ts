@@ -17,7 +17,18 @@ export interface AppDeps {
   readonly version: { readonly service: string; readonly core: string };
   /** How long a probe may take before it counts as down. */
   readonly probeTimeoutMs?: number;
+  /**
+   * Outside development (Requirement 39.1; decision I73): every answer carries HSTS, and a request the
+   * proxy received over plain HTTP is sent to HTTPS (a read) or refused (a change). The probes stay open
+   * to the platform's own HTTP checks.
+   */
+  readonly httpsOnly?: boolean;
+  /** Unexpected errors outside the RPC_Routes. */
+  readonly onError?: (error: unknown, path: string) => void;
 }
+
+export const HSTS = 'max-age=31536000; includeSubDomains';
+const PROBES = new Set(['/healthz', '/readyz']);
 
 const DEFAULT_PROBE_TIMEOUT_MS = 1_000;
 
@@ -38,6 +49,25 @@ async function check(probe: Probe, timeoutMs: number): Promise<boolean> {
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
   const timeoutMs = deps.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
+
+  if (deps.httpsOnly === true)
+    app.use('*', async (c, next) => {
+      const plain = c.req.header('x-forwarded-proto')?.split(',')[0]?.trim() === 'http';
+      if (plain && !PROBES.has(c.req.path)) {
+        if (c.req.method !== 'GET' && c.req.method !== 'HEAD')
+          return c.json({ ok: false, error: { code: 'invalid_input', message: 'Use HTTPS' } }, 403);
+        const url = new URL(c.req.url);
+        url.protocol = 'https:';
+        return c.redirect(url.toString(), 308);
+      }
+      await next();
+      c.header('Strict-Transport-Security', HSTS);
+    });
+
+  app.onError((error, c) => {
+    deps.onError?.(error, c.req.path);
+    return c.json({ ok: false, error: { code: 'unavailable', message: 'The service is unavailable' } }, 500);
+  });
 
   app.get('/healthz', (c) => c.json({ ok: true }));
 

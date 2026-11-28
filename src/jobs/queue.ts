@@ -9,6 +9,7 @@
 import { Queue, Worker, type ConnectionOptions, type Job } from 'bullmq';
 
 import type { Logger } from '../config/logger';
+import type { ErrorReporter } from '../ops/errorReporter';
 import type { JobRequest } from '../services/context';
 import {
   JOB_OPTIONS,
@@ -48,6 +49,8 @@ export interface JobWorkerDeps {
   readonly now: () => number;
   readonly log: Logger;
   readonly concurrency?: number;
+  /** Told of a job that failed its last attempt (decision I73). */
+  readonly report?: ErrorReporter;
 }
 
 /** Registers every schedule (replacing an older one of the same name) and starts processing. */
@@ -73,7 +76,11 @@ export async function startJobWorker(deps: JobWorkerDeps): Promise<{ close(): Pr
   );
   worker.on('completed', (job, result: unknown) => deps.log.debug({ job: job.name, result }, 'job done'));
   // the error's message only: job data names readers, never secrets, but stays out of the log anyway
-  worker.on('failed', (job, error) => deps.log.warn({ job: job?.name, attempt: job?.attemptsMade, err: error.message }, 'job failed'));
+  worker.on('failed', (job, error) => {
+    deps.log.warn({ job: job?.name, attempt: job?.attemptsMade, err: error.message }, 'job failed');
+    // the last attempt: it stays in the queue for inspection, and the operator hears of it
+    if (job !== undefined && job.attemptsMade >= (job.opts.attempts ?? 1)) deps.report?.report(error, { job: job.name });
+  });
   return {
     async close() {
       await worker.close();

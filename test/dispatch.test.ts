@@ -132,7 +132,8 @@ describe('RPC dispatcher (Requirements 4, 5)', () => {
     expect(await res.json()).toMatchObject({ error: { code: 'unavailable', message: 'swap is not served yet' } });
   });
 
-  it('maps a RepoError to its status, and anything else to 500 unavailable, logged', async () => {
+  it('maps a RepoError to its status, and anything else to 500 unavailable, logged and reported', async () => {
+    const reported: [string, unknown][] = [];
     const h = harness(
       streakService({
         buyFreeze: async () => {
@@ -142,6 +143,7 @@ describe('RPC dispatcher (Requirements 4, 5)', () => {
           throw new Error('boom');
         },
       }),
+      { report: { report: (error, tags) => void reported.push([(error as Error).message, tags]) } },
     );
     const refused = await call(h.app, '/rpc/streak/buyFreeze', []);
     expect(refused.status).toBe(429);
@@ -150,6 +152,8 @@ describe('RPC dispatcher (Requirements 4, 5)', () => {
     expect(crashed.status).toBe(500);
     expect(await crashed.json()).toEqual({ ok: false, error: { code: 'unavailable', message: 'The service is unavailable' } });
     expect(h.logged.join('')).toContain('boom');
+    // a refusal is the contract working, so only the crash is reported (decision I73)
+    expect(reported).toEqual([['boom', { route: 'streak.getStreak' }]]);
   });
 
   it('publishes events and enqueues jobs only after commit, and none for a rolled-back call', async () => {
