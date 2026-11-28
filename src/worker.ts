@@ -3,6 +3,7 @@
  * decision I66) against the Database, publishing Invalidation_Events to the Live_Channel after each
  * unit's commit.
  */
+import type { ReaderId } from '@core/domain';
 import { Redis } from 'ioredis';
 import pg from 'pg';
 
@@ -15,6 +16,8 @@ import { onShutdown } from './lifecycle';
 import { livePublisher } from './live/hub';
 import { systemClock } from './services/clock';
 import { VERSION } from './shared/version';
+import { resendSender } from './auth/email';
+import { buildExport, deleteAccount } from './jobs/account';
 import { sendPush } from './push/send';
 import { expoPushService } from './push/service';
 import { r2UploadStore } from './storage/uploads';
@@ -31,18 +34,28 @@ export async function startWorker(config: Config, log: Logger): Promise<void> {
 
   const queue = bullJobQueue(connection);
   const push = expoPushService(config.EXPO_ACCESS_TOKEN);
-  const r2 = { endpoint: config.R2_ENDPOINT, accessKeyId: config.R2_ACCESS_KEY_ID, secretAccessKey: config.R2_SECRET_ACCESS_KEY };
+  const store = r2UploadStore({
+    endpoint: config.R2_ENDPOINT,
+    accessKeyId: config.R2_ACCESS_KEY_ID,
+    secretAccessKey: config.R2_SECRET_ACCESS_KEY,
+    bucket: config.R2_UPLOADS_BUCKET,
+  });
+  const mail = resendSender(config.RESEND_API_KEY, config.EMAIL_FROM);
+  const events = livePublisher(publisher);
   const worker = await startJobWorker({
     connection,
-    sweepDeps: {
-      db,
-      events: livePublisher(publisher),
-      enqueue: (job) => queue.enqueue(job),
-      uploads: r2UploadStore({ ...r2, bucket: config.R2_UPLOADS_BUCKET }),
-      push,
-    },
+    sweepDeps: { db, events, enqueue: (job) => queue.enqueue(job), uploads: store, push },
     sweeps: SWEEPS,
-    onDemand: { 'push-send': (data, now) => sendPush({ db, push }, data, now) },
+    onDemand: {
+      'push-send': (data, now) => sendPush({ db, push }, data, now),
+      'export-build': (data, now) => buildExport({ db, store, mail }, data, now),
+      'account-delete': async (data, now) => {
+        const result = await deleteAccount({ db, store }, String(data.reader) as ReaderId, now);
+        if (result.told.length > 0)
+          await events.publish(result.told, ['friend', 'feed', 'note', 'exchange', 'swap', 'chat', 'race', 'club', 'inbox', 'league']);
+        return { deleted: result.deleted };
+      },
+    },
     now: () => systemClock.now(),
     log,
   });

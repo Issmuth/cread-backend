@@ -25,7 +25,7 @@ export const races = pgTable(
     endedOn: isoDate('ended_on'),
     winner: id('winner'),
   },
-  (t) => [index('races_state_ends_on').on(t.state, t.endsOn)],
+  (t) => [index('races_state_ends_on').on(t.state, t.endsOn), index('races_started_by').on(t.startedBy)],
 );
 
 export const raceReaders = pgTable(

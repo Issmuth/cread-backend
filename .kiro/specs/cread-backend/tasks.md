@@ -280,7 +280,7 @@ Notes for every task:
     - Push_Token registration RPC extensions, the batched sender, receipts and token clean-up, `{ screen, params }` payloads, notification settings respected, no server-sent daily reminder
     - _Requirements: 29.1, 29.2, 29.3, 29.4, 26.2_
 
-  - [ ] 15.4 Build export and account deletion
+  - [x] 15.4 Build export and account deletion
     - The Export_Bundle with its emailed 7-day link; deletion that revokes sessions at once and removes, anonymises and calls off within 30 days, the page log included
     - _Requirements: 7.1, 7.3, 7.4, 39.4_
 
@@ -292,7 +292,7 @@ Notes for every task:
     - **Property 12: Jobs are idempotent**
     - **Validates: Requirements 30.2**
 
-  - [ ]* 15.7 Write property test for account deletion
+  - [x]* 15.7 Write property test for account deletion
     - **Property 17: Deletion leaves no trace**
     - **Validates: Requirements 7.3, 7.4**
 

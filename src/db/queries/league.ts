@@ -5,10 +5,10 @@
  * shown (decision I50). A reader not yet placed stands first of one in the first league (decision I26).
  */
 import type { Instant, League, LeagueRow, LeagueStanding, ReaderId } from '@core/domain';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 
 import { FIRST_LEAGUE, weekEndAfter } from '../../rules/weekClose';
-import { cohortMembers, cohorts, leagueResults, settings } from '../schema';
+import { cohortMembers, cohorts, leagueResults, readers, settings } from '../schema';
 import { readerSummaries } from './readers';
 import { friendIds } from './social';
 import type { Executor } from './streak';
@@ -38,8 +38,10 @@ export async function leagueView(q: Executor, reader: ReaderId, now: Instant, zo
   const members = await q
     .select({ reader: cohortMembers.reader, xp: cohortMembers.xp, privacy: settings.privacy })
     .from(cohortMembers)
+    .innerJoin(readers, eq(readers.id, cohortMembers.reader))
     .leftJoin(settings, eq(settings.reader, cohortMembers.reader))
-    .where(eq(cohortMembers.cohort, mine.cohort))
+    // a reader who asked to be deleted leaves the list at once (Requirement 7.4)
+    .where(and(eq(cohortMembers.cohort, mine.cohort), isNull(readers.deletedAt)))
     .orderBy(desc(cohortMembers.xp), asc(cohortMembers.seat), asc(cohortMembers.reader));
   const shown = members.filter((m) => m.reader === reader || m.privacy?.appearInLeague !== false);
   const people = await readerSummaries(

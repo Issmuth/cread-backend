@@ -53,7 +53,12 @@ export const inboxItems = pgTable(
     at: instant('at').notNull(),
     read: boolean('read').notNull().default(false),
   },
-  (t) => [index('inbox_items_reader_at').on(t.reader, t.at), index('inbox_items_reader_unread').on(t.reader, t.read)],
+  (t) => [
+    index('inbox_items_reader_at').on(t.reader, t.at),
+    index('inbox_items_reader_unread').on(t.reader, t.read),
+    // the deletion job drops what a deleted reader sent (decision I68)
+    index('inbox_items_from').on(t.from),
+  ],
 );
 
 export const settings = pgTable('settings', {

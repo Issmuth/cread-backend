@@ -65,7 +65,19 @@ export interface ClubServiceDeps {
 }
 
 async function toClub(q: Executor, row: ClubRow): Promise<Club> {
-  const [members] = await q.select({ n: count() }).from(clubMembers).where(eq(clubMembers.club, row.id));
+  // a reader who asked to be deleted is neither counted nor named founder (Requirement 7.4)
+  const [members] = await q
+    .select({ n: count() })
+    .from(clubMembers)
+    .innerJoin(readers, eq(readers.id, clubMembers.reader))
+    .where(and(eq(clubMembers.club, row.id), isNull(readers.deletedAt)));
+  const [founder] =
+    row.founder === null
+      ? []
+      : await q
+          .select({ id: readers.id })
+          .from(readers)
+          .where(and(eq(readers.id, row.founder), isNull(readers.deletedAt)));
   const [hosted] = await q.select({ id: readAlongs.id }).from(readAlongs).where(eq(readAlongs.club, row.id)).limit(1);
   return {
     id: row.id,
@@ -75,7 +87,7 @@ async function toClub(q: Executor, row: ClubRow): Promise<Club> {
     ...(row.tagline !== null ? { tagline: row.tagline } : {}),
     week: row.week,
     due: row.due,
-    founder: row.founder ?? '',
+    founder: founder?.id ?? '',
     ...(row.meeting !== null ? { meeting: row.meeting } : {}),
     openToAnyone: row.openToAnyone,
     ...(hosted !== undefined ? { readAlongId: hosted.id } : {}),

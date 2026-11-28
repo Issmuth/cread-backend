@@ -10,12 +10,13 @@
  */
 import type { BookId, ISODate, Race, RaceId, RaceReader, ReaderId, TrackMarker } from '@core/domain';
 import { daysBetween } from '@core/engines/calendarDay';
-import { and, asc, eq, ne, or } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { RepoError } from '../../rpc/errors';
-import { books, checkpoints, raceReaders, races } from '../schema';
+import { books, checkpoints, raceReaders, races, readers } from '../schema';
 import { standingIn } from './checkpoints';
+import { FORMER_READER } from './former';
 import { readerSummaries } from './readers';
 import type { Executor } from './streak';
 
@@ -28,8 +29,15 @@ export async function raceRow(q: Executor, id: RaceId): Promise<RaceRow> {
   return row;
 }
 
+/** The race's readers, leaving out a reader who asked to be deleted (Requirement 7.4). */
 export async function raceEntries(q: Executor, id: RaceId): Promise<Entry[]> {
-  return q.select().from(raceReaders).where(eq(raceReaders.race, id)).orderBy(asc(raceReaders.joinedOn), asc(raceReaders.reader));
+  const rows = await q
+    .select({ entry: raceReaders })
+    .from(raceReaders)
+    .innerJoin(readers, eq(readers.id, raceReaders.reader))
+    .where(and(eq(raceReaders.race, id), isNull(readers.deletedAt)))
+    .orderBy(asc(raceReaders.joinedOn), asc(raceReaders.reader));
+  return rows.map((r) => r.entry);
 }
 
 /** A racer's race pages: from their own start page with Even start, else their Race_Position. */
@@ -55,13 +63,16 @@ export function placing(race: Pick<RaceRow, 'rules'>, racers: readonly RaceReade
 /** The race's markers: the book's automatic Checkpoints and the ones written in this race. */
 export async function raceMarkers(q: Executor, race: Pick<RaceRow, 'id' | 'bookId'>): Promise<TrackMarker[]> {
   const rows = await q
-    .select({ page: checkpoints.page, setBy: checkpoints.setBy, automatic: checkpoints.automatic })
+    .select({ page: checkpoints.page, setBy: checkpoints.setBy, automatic: checkpoints.automatic, setterGone: readers.deletedAt })
     .from(checkpoints)
+    .leftJoin(readers, eq(readers.id, checkpoints.setBy))
     .where(and(eq(checkpoints.bookId, race.bookId), or(eq(checkpoints.automatic, true), eq(checkpoints.race, race.id))))
     .orderBy(asc(checkpoints.page));
   const byPage = new Map<number, TrackMarker>();
   for (const r of rows) {
-    const marker: TrackMarker = r.automatic || r.setBy === null ? { page: r.page } : { page: r.page, setBy: r.setBy };
+    // a setter who asked to be deleted is no longer named (Requirement 7.4)
+    const marker: TrackMarker =
+      r.automatic || r.setBy === null || r.setterGone !== null ? { page: r.page } : { page: r.page, setBy: r.setBy };
     // a written question stands for the automatic one at its page
     if (!byPage.has(r.page) || marker.setBy !== undefined) byPage.set(r.page, marker);
   }
@@ -115,10 +126,12 @@ export async function racers(
 export async function raceView(q: Executor, race: RaceRow, viewer: ReaderId | null, today: ISODate): Promise<Race> {
   const { joined, invited } = await racers(q, race, viewer);
   const distance = distanceOf(race, await bookPages(q, race.bookId), joined);
+  const [starter] = await q.select({ gone: readers.deletedAt }).from(readers).where(eq(readers.id, race.startedBy));
   const out: Race = {
     id: race.id,
     bookId: race.bookId,
-    startedBy: race.startedBy,
+    // a starter who asked to be deleted is the former reader from then on (Requirement 7.4)
+    startedBy: starter === undefined || starter.gone !== null ? FORMER_READER : race.startedBy,
     length: race.length,
     rules: race.rules,
     state: race.state,

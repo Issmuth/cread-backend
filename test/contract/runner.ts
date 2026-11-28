@@ -9,6 +9,7 @@
  * (comma list) limits a run to some repositories.
  */
 import type { RepoName } from '@core/data/repositories';
+import type { ReaderId } from '@core/domain';
 import { REPO_NAMES } from '@core/data/repositories/contract/methods';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -24,6 +25,8 @@ import { testApi, TEST_BASE, TEST_CORE, type TestApi } from '../support/api';
 import { openTestDb, truncateAllButCatalogue, type RanStatement, type TestDb } from '../support/db';
 import { memoryUploadStore } from '../../src/storage/uploads';
 import { SWEEPS, type SweepDeps } from '../../src/jobs/sweeps';
+import { buildExport, deleteAccount } from '../../src/jobs/account';
+import { recordingSender } from '../../src/auth/email';
 import { memoryPushService } from '../../src/push/service';
 import { sequentialScans } from './queryPlan';
 import { CONTRACT_GROUPS } from './gated';
@@ -120,6 +123,10 @@ export function runContract(group: readonly RepoName[]): void {
       };
       for (const later of [GRAPH.demoInstant + 86_400_000, Date.parse('2027-05-03T06:00:00Z')])
         for (const sweep of Object.values(SWEEPS)) await sweep(deps, later);
+      // and the on-demand account jobs: an export, then deleting a friend and the demo reader
+      const store = memoryUploadStore();
+      await buildExport({ db: test.db, store, mail: recordingSender() }, { reader: GRAPH.userId, requestedAt: 1 }, GRAPH.demoInstant);
+      for (const reader of ['iris', GRAPH.userId] as ReaderId[]) await deleteAccount({ db: test.db, store }, reader, GRAPH.demoInstant);
       expect(await sequentialScans(test.client, ran)).toEqual([]);
     }, 120_000);
 

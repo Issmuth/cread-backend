@@ -90,5 +90,5 @@ export const chatEntries = pgTable(
     entry: jsonb('entry').$type<ChatEntry>().notNull(),
     at: instant('at').notNull(),
   },
-  (t) => [index('chat_entries_swap_at').on(t.swap, t.at)],
+  (t) => [index('chat_entries_swap_at').on(t.swap, t.at), index('chat_entries_author').on(t.author)],
 );

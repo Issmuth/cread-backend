@@ -169,7 +169,15 @@ export function friendService(ctx: ServiceContext): Repositories['friend'] {
     async requests(): Promise<FriendRequest[]> {
       const me = requireReader(ctx);
       const hidden = await blockedBetween(q, me);
-      const rows = await q.select().from(friendRequests).where(eq(friendRequests.to, me)).orderBy(desc(friendRequests.at));
+      // a request from a reader who asked to be deleted goes at once (Requirement 7.4)
+      const rows = (
+        await q
+          .select({ request: friendRequests })
+          .from(friendRequests)
+          .innerJoin(readers, eq(readers.id, friendRequests.from))
+          .where(and(eq(friendRequests.to, me), isNull(readers.deletedAt)))
+          .orderBy(desc(friendRequests.at))
+      ).map((r) => r.request);
       const out: FriendRequest[] = [];
       for (const r of rows) if (!hidden.has(r.from)) out.push(await requestView(me, r));
       return out;

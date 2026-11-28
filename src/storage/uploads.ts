@@ -9,7 +9,7 @@
  */
 import { createHmac } from 'node:crypto';
 
-import { DeleteObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 import type { R2Config } from './objectStore';
@@ -41,6 +41,10 @@ export interface UploadStore {
   /** The stored object's real size and type, or null when nothing was uploaded. */
   head(key: string): Promise<StoredUpload | null>;
   remove(key: string): Promise<void>;
+  /** Writes an object the server made itself (an Export_Bundle). */
+  put(key: string, body: string, contentType: string): Promise<void>;
+  /** A pre-signed download URL for a private object, good for `seconds` (at most 7 days). */
+  presignGet(key: string, seconds: number): Promise<string>;
 }
 
 export function r2UploadStore(config: R2Config): UploadStore {
@@ -67,19 +71,31 @@ export function r2UploadStore(config: R2Config): UploadStore {
     async remove(key) {
       await client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }));
     },
+    async put(key, body, contentType) {
+      await client.send(new PutObjectCommand({ Bucket: config.bucket, Key: key, Body: body, ContentType: contentType }));
+    },
+    presignGet: (key, seconds) => getSignedUrl(client, new GetObjectCommand({ Bucket: config.bucket, Key: key }), { expiresIn: seconds }),
   };
 }
 
 /** Keeps uploads in a map; a test "uploads" by setting an entry. */
-export function memoryUploadStore(): UploadStore & { readonly objects: Map<string, StoredUpload> } {
+export function memoryUploadStore(): UploadStore & { readonly objects: Map<string, StoredUpload>; readonly bodies: Map<string, string> } {
   const objects = new Map<string, StoredUpload>();
+  const bodies = new Map<string, string>();
   return {
     objects,
+    bodies,
     presignPut: async (key, contentType, size) => `https://uploads.test/${key}?type=${encodeURIComponent(contentType)}&size=${size}&put=1`,
     head: async (key) => objects.get(key) ?? null,
     async remove(key) {
       objects.delete(key);
+      bodies.delete(key);
     },
+    async put(key, body, contentType) {
+      objects.set(key, { size: Buffer.byteLength(body), contentType });
+      bodies.set(key, body);
+    },
+    presignGet: async (key, seconds) => `https://uploads.test/${key}?get=1&expires=${seconds}`,
   };
 }
 

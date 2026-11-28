@@ -29,6 +29,19 @@ export const pushTickets = pgTable(
   (t) => [index('push_tickets_sent_at').on(t.sentAt)],
 );
 
+/** Export_Bundles in the private bucket, deleted 7 days after they are built (Requirements 7.1, 39.3). */
+export const exportBundles = pgTable(
+  'export_bundles',
+  {
+    key: text('key').primaryKey(),
+    reader: id('reader')
+      .notNull()
+      .references(() => readers.id, { onDelete: 'cascade' }),
+    builtAt: instant('built_at').notNull(),
+  },
+  (t) => [index('export_bundles_built_at').on(t.builtAt), index('export_bundles_reader').on(t.reader)],
+);
+
 export const uploads = pgTable(
   'uploads',
   {

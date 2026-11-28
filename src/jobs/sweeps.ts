@@ -22,6 +22,7 @@ import type { JobRequest } from '../services/context';
 import { cleanupUploads } from '../services/uploads';
 import { localDay, toWall } from '../services/zone';
 import { readPushReceipts } from '../push/send';
+import { cleanupExports } from './account';
 import type { PushService } from '../push/service';
 import type { UploadStore } from '../storage/uploads';
 import type { ScheduledJob } from './schedules';
@@ -188,7 +189,10 @@ const weeklyHunt: Sweep = async (deps, now) => {
   return lines.length > 0 ? 1 : 0;
 };
 
-const uploadCleanup: Sweep = (deps, now) => deps.db.transaction((tx) => cleanupUploads(tx, deps.uploads, now));
+/** Uploads nothing uses, and Export_Bundles past their 7 days (Requirements 27.4, 39.3). */
+const uploadCleanup: Sweep = async (deps, now) =>
+  (await deps.db.transaction((tx) => cleanupUploads(tx, deps.uploads, now))) +
+  (await deps.db.transaction((tx) => cleanupExports(tx, deps.uploads, now)));
 
 /** The sweeps written so far; the backup (task 15.5) joins them. */
 export const SWEEPS: Partial<Record<ScheduledJob, Sweep>> = {
