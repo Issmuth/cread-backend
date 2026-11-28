@@ -1,0 +1,1 @@
+ALTER TABLE "read_alongs" ADD COLUMN "entries" jsonb DEFAULT '[]'::jsonb NOT NULL;

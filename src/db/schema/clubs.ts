@@ -1,5 +1,5 @@
 /** Clubs, members and read-alongs (Requirement 19). */
-import type { ClubDue, ClubMeeting } from '@core/domain';
+import type { ClubDue, ClubMeeting, ReadAlongEntry } from '@core/domain';
 import { boolean, index, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
 
 import { books } from './catalogue';
@@ -46,6 +46,11 @@ export const readAlongs = pgTable('read_alongs', {
   title: text('title').notNull(),
   description: text('description').notNull(),
   startsOn: isoDate('starts_on').notNull(),
+  /**
+   * The dated entries in reading order (UI Requirement 54): their date, title, place and minutes, and the
+   * heading mark that finds each in the text. Placed in the current text when read (decision I58).
+   */
+  entries: jsonb('entries').$type<Pick<ReadAlongEntry, 'date' | 'title' | 'place' | 'minutes' | 'mark'>[]>().notNull().default([]),
 });
 
 export const readAlongMembers = pgTable(

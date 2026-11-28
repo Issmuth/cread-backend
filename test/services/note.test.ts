@@ -40,8 +40,11 @@ const call = async <T>(who: string, method: string, args: unknown[]): Promise<T>
   if (!res.body.ok) throw new Error(`note.${method}: ${JSON.stringify(res.body)}`);
   return res.body.value;
 };
-const leave = (who: string, page: number, audience: string, text = 'A note.', lastPage = false) =>
-  call<{ id: string }>(who, 'add', [{ bookId: 'crime', page, audience, text, ...(lastPage ? { lastPage } : {}) }]);
+/** Leaves a note a millisecond after the last, so "newest first" has an order under the pinned clock. */
+const leave = (who: string, page: number, audience: string, text = 'A note.', lastPage = false) => {
+  api.clock.advance(1);
+  return call<{ id: string }>(who, 'add', [{ bookId: 'crime', page, audience, text, ...(lastPage ? { lastPage } : {}) }]);
+};
 const at = (who: string, page: number) =>
   test.db
     .insert(readingStates)
@@ -75,18 +78,16 @@ describe('NoteRepo (Requirement 17; UI 51)', () => {
   });
 
   it('shows club notes to club mates reading the book', async () => {
-    await test.db
-      .insert(clubs)
-      .values({
-        id: 'club-1',
-        name: 'Night',
-        bookId: 'crime',
-        week: 'w',
-        due: { kind: 'note', text: '' },
-        founder: id.cy,
-        openToAnyone: false,
-        createdAt: DEMO_NOW,
-      });
+    await test.db.insert(clubs).values({
+      id: 'club-1',
+      name: 'Night',
+      bookId: 'crime',
+      week: 'w',
+      due: { kind: 'note', text: '' },
+      founder: id.cy,
+      openToAnyone: false,
+      createdAt: DEMO_NOW,
+    });
     await test.db
       .insert(clubMembers)
       .values([id.bo, id.cy].map((reader) => ({ club: 'club-1', reader: reader ?? '', joinedAt: DEMO_NOW })));

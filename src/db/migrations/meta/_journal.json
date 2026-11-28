@@ -78,6 +78,13 @@
       "when": 1795834811968,
       "tag": "0010_version_parts",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795835408971,
+      "tag": "0011_read_along_entries",
+      "breakpoints": true
     }
   ]
 }

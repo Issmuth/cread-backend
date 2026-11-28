@@ -208,7 +208,7 @@ Notes for every task:
     - The visibility rule through `noteVisibility`, blocked readers left out, idempotent kudos, length and rate limits
     - _Requirements: 17.1, 17.2, 17.3, 31.2, 31.3_
 
-  - [ ] 10.4 Implement the ClubRepo service
+  - [x] 10.4 Implement the ClubRepo service
     - Mine, open, join and leave (with the read-along), create, notify setting, members and chapters, read-along entries placed by dated headings and unlocked by Local_Day, entries read, mates
     - _Requirements: 19.1, 19.2, 19.3_
 
