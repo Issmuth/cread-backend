@@ -175,11 +175,11 @@ Notes for every task:
     - Cohorts of up to 30 by time zone, XP from pages and Checkpoints, ranking, the move rule (top 10 with XP up, 26 and below down), XP reset, last-week card, Inbox_Items, re-forming
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 8.4_
 
-  - [ ] 9.2 Implement the RaceRepo and CheckpointRepo services
+  - [x] 9.2 Implement the RaceRepo and CheckpointRepo services
     - Create, invite, join, decline, standings with `raceGating`, results; automatic and written Checkpoints with `checkpoints`, verify and set, answers without leaking the right answer, XP once, privacy skip
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.6_
 
-  - [ ] 9.3 Implement the race-close rule
+  - [x] 9.3 Implement the race-close rule
     - Close at the end date, results and seals, shared by the Worker and RaceRepo
     - _Requirements: 15.5, 30.4_
 

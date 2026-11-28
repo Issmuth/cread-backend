@@ -1,3 +1,7 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import type { BundledBook } from '@core/domain';
 /**
  * The whole Cread_API in process for tests: PGlite, an in-memory Redis, a recording EmailSender, a pinned
  * Server_Clock, Better Auth and the dispatcher with the real service registry. Calls go through Hono's
@@ -15,11 +19,18 @@ import { createLogger } from '../../src/config/logger';
 import { mountRpc } from '../../src/rpc/dispatch';
 import { pinnedClock, type PinnedClock } from '../../src/services/clock';
 import { createServices } from '../../src/services/registry';
+import type { BookTextLoader } from '../../src/storage/bookText';
 import { DEMO_NOW, DEMO_ZONE } from './context';
 import type { TestDb } from './db';
 import { testRedis } from './redis';
 
 export const TEST_BASE = 'http://api.test';
+
+/** Book texts from the vendored app's bundled books, as the CDN would serve their published versions. */
+export const vendoredBookTexts: BookTextLoader = async (_q, bookId) => {
+  const file = resolve(process.cwd(), 'vendor/cread/src/books/generated', `${bookId}.json`);
+  return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as BundledBook) : null;
+};
 export const TEST_CORE = 'c0re5eed';
 
 export interface RpcResult<T = unknown> {
@@ -68,7 +79,7 @@ export function testApi(test: TestDb): TestApi {
       return sessionReader(auth, test.db)(token);
     },
     limiter,
-    services: createServices({ auth, limiter }),
+    services: createServices({ auth, limiter, texts: vendoredBookTexts }),
     events: { publish: async (readers, areas) => void published.push({ readers, areas }) },
     jobs: { enqueue: async (job) => void enqueued.push(job) },
     allowedCores: [TEST_CORE],

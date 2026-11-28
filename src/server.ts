@@ -18,6 +18,7 @@ import { migrateUnderLock } from './db/migrate';
 import { mountRpc } from './rpc/dispatch';
 import { systemClock } from './services/clock';
 import { createServices } from './services/registry';
+import { cdnBookTexts } from './storage/bookText';
 import type { Config } from './config/config';
 import type { Logger } from './config/logger';
 import { onShutdown } from './lifecycle';
@@ -60,7 +61,7 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
     log,
     authenticate: sessionReader(auth, db),
     limiter,
-    services: createServices({ auth, limiter }),
+    services: createServices({ auth, limiter, texts: cdnBookTexts() }),
     // the Live_Channel (task 14) and the Job_Queue (task 15) replace these
     events: { publish: async (readers, areas) => log.debug({ readers, areas }, 'invalidation (no live channel yet)') },
     jobs: { enqueue: async (job) => log.debug({ job: job.name }, 'job (no queue yet)') },

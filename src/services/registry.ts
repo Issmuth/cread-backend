@@ -4,11 +4,14 @@
  */
 import type { RateLimiter } from '../api/rateLimit';
 import type { Auth } from '../auth/auth';
+import type { BookTextLoader } from '../storage/bookText';
 import type { ServiceRegistry } from '../rpc/dispatch';
 import { authService } from './auth';
 import { catalogueService } from './catalogue';
+import { checkpointService } from './checkpoint';
 import { leagueService } from './league';
 import { profileService } from './profile';
+import { raceService } from './race';
 import { readingService } from './reading';
 import { shelfService } from './shelf';
 import { streakService } from './streak';
@@ -16,6 +19,7 @@ import { streakService } from './streak';
 export interface ServiceDeps {
   readonly auth: Auth;
   readonly limiter: RateLimiter;
+  readonly texts: BookTextLoader;
 }
 
 export function createServices(deps: ServiceDeps): ServiceRegistry {
@@ -27,5 +31,7 @@ export function createServices(deps: ServiceDeps): ServiceRegistry {
     reading: readingService,
     streak: streakService,
     league: leagueService,
+    race: raceService,
+    checkpoint: checkpointService(deps),
   };
 }
