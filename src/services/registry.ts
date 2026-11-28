@@ -9,12 +9,14 @@ import type { ServiceRegistry } from '../rpc/dispatch';
 import { authService } from './auth';
 import { catalogueService } from './catalogue';
 import { checkpointService } from './checkpoint';
+import { inboxService } from './inbox';
 import { leagueService } from './league';
 import { profileService } from './profile';
 import { questService } from './quest';
 import { raceService } from './race';
 import { readingService } from './reading';
 import { sealService } from './seal';
+import { settingsService } from './settings';
 import { shelfService } from './shelf';
 import { streakService } from './streak';
 
@@ -36,6 +38,8 @@ export function createServices(deps: ServiceDeps): ServiceRegistry {
     race: raceService,
     quest: questService,
     seal: sealService,
+    inbox: inboxService,
+    settings: settingsService,
     checkpoint: checkpointService(deps),
   };
 }

@@ -212,7 +212,7 @@ Notes for every task:
     - Mine, open, join and leave (with the read-along), create, notify setting, members and chapters, read-along entries placed by dated headings and unlocked by Local_Day, entries read, mates
     - _Requirements: 19.1, 19.2, 19.3_
 
-  - [ ] 10.5 Implement the InboxRepo and SettingsRepo services
+  - [x] 10.5 Implement the InboxRepo and SettingsRepo services
     - Inbox list, unread count, mark read, the 200-item cap; privacy and notification settings and their enforcement points
     - _Requirements: 25.1, 25.2, 26.1, 26.2_
 
