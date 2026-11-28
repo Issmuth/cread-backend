@@ -189,6 +189,11 @@ describe('CheckpointRepo (Requirements 15.1 to 15.3, 15.6; UI 41, 43, 44)', () =
     expect(await ok<{ found: boolean }>('checkpoint', 'verify', [draft])).toMatchObject({ found: true });
     const set = await ok<Checkpoint>('checkpoint', 'set', [draft]);
     expect(set).toMatchObject({ page, setBy: me, question: 'Which word?' });
+    expect(api.enqueued).toContainEqual({
+      name: 'push-send',
+      data: { reader: boId, kind: 'checkpoint_set', from: me, checkpointId: set.id, bookId: 'crime' },
+      key: `push:checkpoint_set:${set.id}:${boId}`,
+    });
     // the racer behind meets it, without its answer
     const theirs = await ok<{ checkpoint: Checkpoint }[]>('checkpoint', 'forBook', ['crime'], bo);
     expect(theirs.find((c) => c.checkpoint.id === set.id)?.checkpoint).toMatchObject({ rightIndex: 0, setBy: me });

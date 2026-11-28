@@ -24,6 +24,7 @@ import { testApi, TEST_BASE, TEST_CORE, type TestApi } from '../support/api';
 import { openTestDb, truncateAllButCatalogue, type RanStatement, type TestDb } from '../support/db';
 import { memoryUploadStore } from '../../src/storage/uploads';
 import { SWEEPS, type SweepDeps } from '../../src/jobs/sweeps';
+import { memoryPushService } from '../../src/push/service';
 import { sequentialScans } from './queryPlan';
 import { CONTRACT_GROUPS } from './gated';
 
@@ -115,6 +116,7 @@ export function runContract(group: readonly RepoName[]): void {
         events: { publish: async () => undefined },
         enqueue: async () => undefined,
         uploads: memoryUploadStore(),
+        push: memoryPushService(),
       };
       for (const later of [GRAPH.demoInstant + 86_400_000, Date.parse('2027-05-03T06:00:00Z')])
         for (const sweep of Object.values(SWEEPS)) await sweep(deps, later);

@@ -18,6 +18,17 @@ export const pushTokens = pgTable(
   (t) => [index('push_tokens_reader').on(t.reader)],
 );
 
+/** Push_Service tickets awaiting their receipt (Requirement 29.3), read 15 minutes after sending. */
+export const pushTickets = pgTable(
+  'push_tickets',
+  {
+    id: text('id').primaryKey(),
+    token: text('token').notNull(),
+    sentAt: instant('sent_at').notNull(),
+  },
+  (t) => [index('push_tickets_sent_at').on(t.sentAt)],
+);
+
 export const uploads = pgTable(
   'uploads',
   {

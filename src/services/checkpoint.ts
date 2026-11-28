@@ -220,6 +220,14 @@ export function checkpointService(deps: CheckpointServiceDeps) {
         };
         await q.insert(checkpoints).values(row);
         await tellRacers(draft.raceId, me);
+        // the racers it is for are told on their phones too, as their settings allow (Requirement 29.2)
+        for (const e of await raceEntries(q, draft.raceId))
+          if (e.reader !== me)
+            ctx.jobs.enqueue({
+              name: 'push-send',
+              data: { reader: e.reader, kind: 'checkpoint_set', from: me, checkpointId: row.id, bookId: row.bookId },
+              key: `push:checkpoint_set:${row.id}:${e.reader}`,
+            });
         return {
           id: row.id,
           bookId: row.bookId,

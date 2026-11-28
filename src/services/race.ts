@@ -111,7 +111,11 @@ export function raceService(ctx: ServiceContext): Repositories['race'] {
           action: { kind: 'joinRace', raceId: id, joined: false },
           at: now,
         });
-        ctx.jobs.enqueue({ name: 'push-send', data: { reader, kind: 'race_invite', raceId: id }, key: `push:race_invite:${id}:${reader}` });
+        ctx.jobs.enqueue({
+          name: 'push-send',
+          data: { reader, kind: 'race_invite', from: me, raceId: id },
+          key: `push:race_invite:${id}:${reader}`,
+        });
       }
       ctx.events.invalidate(invited, ['inbox', 'race']);
       ctx.events.invalidate([me], ['race']);

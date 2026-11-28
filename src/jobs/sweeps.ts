@@ -21,6 +21,8 @@ import { closeWeekBatch, dueWeekEnds } from '../rules/weekClose';
 import type { JobRequest } from '../services/context';
 import { cleanupUploads } from '../services/uploads';
 import { localDay, toWall } from '../services/zone';
+import { readPushReceipts } from '../push/send';
+import type { PushService } from '../push/service';
 import type { UploadStore } from '../storage/uploads';
 import type { ScheduledJob } from './schedules';
 
@@ -35,6 +37,7 @@ export interface SweepDeps {
   /** Queues an on-demand job under its idempotency key; queuing a key twice is one job. */
   readonly enqueue: (job: JobRequest) => Promise<void>;
   readonly uploads: UploadStore;
+  readonly push: PushService;
 }
 
 /** A sweep's processor: how many units it settled at `now`. */
@@ -187,7 +190,7 @@ const weeklyHunt: Sweep = async (deps, now) => {
 
 const uploadCleanup: Sweep = (deps, now) => deps.db.transaction((tx) => cleanupUploads(tx, deps.uploads, now));
 
-/** The sweeps written so far; push receipts (task 15.3) and the backup (task 15.5) join them. */
+/** The sweeps written so far; the backup (task 15.5) joins them. */
 export const SWEEPS: Partial<Record<ScheduledJob, Sweep>> = {
   'day-close': dayClose,
   'week-close': weekClose,
@@ -197,4 +200,5 @@ export const SWEEPS: Partial<Record<ScheduledJob, Sweep>> = {
   'daily-part-notice': dailyPartNotice,
   'weekly-hunt': weeklyHunt,
   'upload-cleanup': uploadCleanup,
+  'push-receipts': (deps, now) => readPushReceipts(deps, now),
 };

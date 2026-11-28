@@ -15,6 +15,8 @@ import { onShutdown } from './lifecycle';
 import { livePublisher } from './live/hub';
 import { systemClock } from './services/clock';
 import { VERSION } from './shared/version';
+import { sendPush } from './push/send';
+import { expoPushService } from './push/service';
 import { r2UploadStore } from './storage/uploads';
 
 export async function startWorker(config: Config, log: Logger): Promise<void> {
@@ -28,6 +30,7 @@ export async function startWorker(config: Config, log: Logger): Promise<void> {
   publisher.on('error', (error) => log.warn({ err: error.message }, 'redis publisher error'));
 
   const queue = bullJobQueue(connection);
+  const push = expoPushService(config.EXPO_ACCESS_TOKEN);
   const r2 = { endpoint: config.R2_ENDPOINT, accessKeyId: config.R2_ACCESS_KEY_ID, secretAccessKey: config.R2_SECRET_ACCESS_KEY };
   const worker = await startJobWorker({
     connection,
@@ -36,9 +39,10 @@ export async function startWorker(config: Config, log: Logger): Promise<void> {
       events: livePublisher(publisher),
       enqueue: (job) => queue.enqueue(job),
       uploads: r2UploadStore({ ...r2, bucket: config.R2_UPLOADS_BUCKET }),
+      push,
     },
     sweeps: SWEEPS,
-    onDemand: {},
+    onDemand: { 'push-send': (data, now) => sendPush({ db, push }, data, now) },
     now: () => systemClock.now(),
     log,
   });

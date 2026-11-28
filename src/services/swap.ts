@@ -78,7 +78,7 @@ export function swapService(ctx: ServiceContext): Repositories['swap'] {
       const other = swap.a === me ? swap.b : swap.a;
       ctx.jobs.enqueue({
         name: 'push-send',
-        data: { reader: other, kind: 'swap_called_off', swapId: id },
+        data: { reader: other, kind: 'swap_called_off', from: me, swapId: id },
         key: `push:swap_called_off:${id}`,
       });
       ctx.events.invalidate([me, other], ['swap', 'chat', 'exchange']);

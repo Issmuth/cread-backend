@@ -276,7 +276,7 @@ Notes for every task:
     - Day close, week close, race close, exchange lapse, read-along and daily-part notices, weekly hunt, upload clean-up; each calls the shared rule in its own transaction
     - _Requirements: 13.3, 14.3, 15.5, 16.3, 19.4, 21.4, 27.4, 30.1_
 
-  - [ ] 15.3 Add push notifications
+  - [x] 15.3 Add push notifications
     - Push_Token registration RPC extensions, the batched sender, receipts and token clean-up, `{ screen, params }` payloads, notification settings respected, no server-sent daily reminder
     - _Requirements: 29.1, 29.2, 29.3, 29.4, 26.2_
 

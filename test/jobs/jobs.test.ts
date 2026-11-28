@@ -20,6 +20,7 @@ import type { JobRequest, QueryArea } from '../../src/services/context';
 import { fromWall, localDay } from '../../src/services/zone';
 import { memoryObjectStore } from '../../src/storage/objectStore';
 import { memoryUploadStore } from '../../src/storage/uploads';
+import { memoryPushService } from '../../src/push/service';
 import { FEATURED_SINCE, importCatalogue } from '../../tools/ingest/catalogue';
 import { testApi, type TestApi } from '../support/api';
 import { CATALOGUE_TABLES, openTestDb, truncateAllButCatalogue, type TestDb } from '../support/db';
@@ -55,6 +56,7 @@ beforeAll(async () => {
     events: { publish: async (readers, areas) => void published.push({ readers, areas }) },
     enqueue: async (job) => void (queued.has(job.key) || queued.set(job.key, job)),
     uploads: memoryUploadStore(),
+    push: memoryPushService(),
   };
 }, 300_000);
 afterAll(async () => {

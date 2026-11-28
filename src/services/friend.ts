@@ -446,7 +446,7 @@ export function friendService(ctx: ServiceContext): Repositories['friend'] {
       });
       ctx.jobs.enqueue({
         name: 'push-send',
-        data: { reader: readerId, kind: 'friend_request', requestId: id },
+        data: { reader: readerId, kind: 'friend_request', from: me, requestId: id },
         key: `push:friend_request:${id}`,
       });
       ctx.events.invalidate([readerId], ['inbox', 'friend']);

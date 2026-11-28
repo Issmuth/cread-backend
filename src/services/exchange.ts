@@ -370,7 +370,7 @@ export function exchangeService(ctx: ServiceContext): Repositories['exchange'] {
       });
       ctx.jobs.enqueue({
         name: 'push-send',
-        data: { reader: ownerId, kind: 'swap_request', requestId: id },
+        data: { reader: ownerId, kind: 'swap_request', from: me, requestId: id, title: book.title },
         key: `push:swap_request:${id}`,
       });
       ctx.events.invalidate([ownerId], ['inbox', 'exchange']);
@@ -399,7 +399,14 @@ export function exchangeService(ctx: ServiceContext): Repositories['exchange'] {
       if (!reply.accept) {
         await exchangeStep(q, people, { type: 'answer', id, by: me, accept: false }, now());
         await markInbox(me, id, { declined: true });
-        if (row !== undefined) ctx.events.invalidate([row.from], ['exchange']);
+        if (row !== undefined) {
+          ctx.events.invalidate([row.from], ['exchange']);
+          ctx.jobs.enqueue({
+            name: 'push-send',
+            data: { reader: row.from, kind: 'swap_declined', from: me, requestId: id },
+            key: `push:swap_answer:${id}`,
+          });
+        }
         ctx.events.invalidate([me], ['exchange', 'inbox']);
         return null;
       }
@@ -414,6 +421,12 @@ export function exchangeService(ctx: ServiceContext): Repositories['exchange'] {
       if (swap === undefined) throw new RepoError('unavailable', 'The swap was not made');
       await openChat(q, swap);
       await markInbox(me, id, { agreed: swapId });
+      if (row !== undefined)
+        ctx.jobs.enqueue({
+          name: 'push-send',
+          data: { reader: row.from, kind: 'swap_agreed', from: me, swapId },
+          key: `push:swap_answer:${id}`,
+        });
       ctx.events.invalidate(people, ['exchange', 'swap', 'chat', 'inbox']);
       return swap;
     },

@@ -51,7 +51,7 @@ export function chatService(ctx: ServiceContext): Repositories['chat'] {
     await recipe(me, swap);
     const other = otherOf(swap, me);
     ctx.events.invalidate([me, other], ['chat', 'swap']);
-    ctx.jobs.enqueue({ name: 'push-send', data: { reader: other, kind: push, swapId }, key: `push:${push}:${swapId}:${now()}` });
+    ctx.jobs.enqueue({ name: 'push-send', data: { reader: other, kind: push, from: me, swapId }, key: `push:${push}:${swapId}:${now()}` });
     return view(me, await mySwap(q, me, swapId, now()));
   }
 

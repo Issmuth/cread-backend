@@ -16,6 +16,7 @@ import { createAuth, sessionReader, type Auth } from '../../src/auth/auth';
 import { recordingSender } from '../../src/auth/email';
 import { mountAuth } from '../../src/auth/routes';
 import { mountInvites } from '../../src/api/invites';
+import { mountPush } from '../../src/api/push';
 import { mountUploads } from '../../src/api/uploads';
 import { cdnUploadSigner, memoryUploadStore } from '../../src/storage/uploads';
 import { createLogger } from '../../src/config/logger';
@@ -85,6 +86,7 @@ export function testApi(test: TestDb): TestApi {
     authenticate: sessionReader(auth, test.db),
     events: { publish: async (readers, areas) => void published.push({ readers, areas }) },
   });
+  mountPush(app, { db: test.db, clock, authenticate: sessionReader(auth, test.db) });
   const uploadStore = memoryUploadStore();
   mountUploads(app, { db: test.db, clock, authenticate: sessionReader(auth, test.db), store: uploadStore });
   mountRpc(app, {

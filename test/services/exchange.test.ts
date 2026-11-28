@@ -145,6 +145,11 @@ describe('Swap_Requests (Requirements 21.3, 21.4; UI 58)', () => {
     expect(await code('ada', 'exchange', 'withdraw', [r1.id])).toBe('not_found');
     const r2 = await call<{ id: string }>('ada', 'exchange', 'ask', [id.bo, b1.id]);
     expect(await call('bo', 'exchange', 'answer', [r2.id, { accept: false }])).toBeNull();
+    expect(api.enqueued).toContainEqual({
+      name: 'push-send',
+      data: { reader: id.ada, kind: 'swap_declined', from: id.bo, requestId: r2.id },
+      key: `push:swap_answer:${r2.id}`,
+    });
     // the owner's line for the declined request records the answer
     const [declined] = await test.db
       .select({ action: inboxItems.action })
@@ -178,6 +183,9 @@ describe('Swaps and the chat (Requirements 21.5, 22; UI 59, 60)', () => {
 
   it('agrees a Swap with a number and its chat, and moves both books on the second handover', async () => {
     const { swap, mine, theirs } = await agreed();
+    expect(api.enqueued).toContainEqual(
+      expect.objectContaining({ name: 'push-send', data: { reader: id.ada, kind: 'swap_agreed', from: id.bo, swapId: swap.id } }),
+    );
     expect(swap).toMatchObject({ no: '0001', a: id.bo, b: id.ada, state: 'open', handover: { a: false, b: false } });
     expect(await code('ada', 'exchange', 'removePaperBook', [mine.id])).toBe('conflict');
     expect((await call<SwapChat>('ada', 'chat', 'get', [swap.id])).entries.map((e) => e.kind)).toEqual(['system']);

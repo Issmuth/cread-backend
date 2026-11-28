@@ -11,6 +11,7 @@ import pg from 'pg';
 import { createApp } from './api/app';
 import { mountBookText } from './api/books';
 import { mountInvites } from './api/invites';
+import { mountPush } from './api/push';
 import { mountUploads } from './api/uploads';
 import { cdnUploadSigner, r2UploadStore } from './storage/uploads';
 import { createAuth, sessionReader } from './auth/auth';
@@ -76,6 +77,7 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
   mountLive(app, { hub, authenticate: sessionReader(auth, db), clock: systemClock, upgradeWebSocket });
   mountInvites(app, { db, clock: systemClock, authenticate: sessionReader(auth, db), events });
   const r2 = { endpoint: config.R2_ENDPOINT, accessKeyId: config.R2_ACCESS_KEY_ID, secretAccessKey: config.R2_SECRET_ACCESS_KEY };
+  mountPush(app, { db, clock: systemClock, authenticate: sessionReader(auth, db) });
   mountUploads(app, {
     db,
     clock: systemClock,
