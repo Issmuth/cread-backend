@@ -238,7 +238,7 @@ Notes for every task:
     - **Property 10: Exchange invariants under concurrency**
     - **Validates: Requirements 21.3, 21.4, 21.5**
 
-- [ ] 12. Checkpoint - All 22 repositories
+- [x] 12. Checkpoint - All 22 repositories
   - Ensure all tests pass and the Contract_Suite passes against the Cread_API, ask the user if questions arise.
 
 - [ ] 13. Uploads

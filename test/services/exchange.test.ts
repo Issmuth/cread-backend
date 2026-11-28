@@ -83,18 +83,16 @@ describe('Paper_Shelves (Requirements 21.1, 21.2, 26.2; UI 56, 57)', () => {
     ]);
     expect(await code('ada', 'exchange', 'theirShelf', [id.di])).toBe('not_found');
     // a club makes a mate's shelf visible
-    await test.db
-      .insert(clubs)
-      .values({
-        id: 'c',
-        name: 'C',
-        bookId: 'dracula',
-        week: 'w',
-        due: { kind: 'note', text: '' },
-        founder: id.di,
-        openToAnyone: false,
-        createdAt: DEMO_NOW,
-      });
+    await test.db.insert(clubs).values({
+      id: 'c',
+      name: 'C',
+      bookId: 'dracula',
+      week: 'w',
+      due: { kind: 'note', text: '' },
+      founder: id.di,
+      openToAnyone: false,
+      createdAt: DEMO_NOW,
+    });
     await test.db.insert(clubMembers).values([id.ada, id.di].map((reader) => ({ club: 'c', reader: reader ?? '', joinedAt: DEMO_NOW })));
     expect((await call<{ owner: PaperShelfOwner }>('ada', 'exchange', 'theirShelf', [id.di])).owner.relation).toBe('club');
     await test.db.insert(settings).values({

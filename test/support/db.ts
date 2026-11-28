@@ -29,3 +29,29 @@ export async function truncateAll(test: TestDb): Promise<void> {
   const names = rows.map((r) => `"${r.tablename}"`);
   if (names.length > 0) await test.client.exec(`truncate ${names.join(', ')} restart identity cascade`);
 }
+
+/** The catalogue's tables, which the Ingest_Tool fills and a test may keep between tests. */
+export const CATALOGUE_TABLES = [
+  'books',
+  'book_versions',
+  'drawers',
+  'featured',
+  'first_books',
+  'seal_defs',
+  'dictionary',
+  'venues',
+  'hunts',
+  'checkpoints',
+];
+
+/**
+ * Empties every table but the catalogue's, keeping the Migrations; written Checkpoints and carried hunts
+ * go too, so only what the import wrote stays.
+ */
+export async function truncateAllButCatalogue(test: TestDb, firstHuntWeek: string): Promise<void> {
+  const { rows } = await test.client.query<{ tablename: string }>("select tablename from pg_tables where schemaname = 'public'");
+  const names = rows.map((r) => r.tablename).filter((n) => !CATALOGUE_TABLES.includes(n) && !n.startsWith('__drizzle'));
+  await test.client.exec('delete from checkpoint_answers; delete from checkpoints where automatic = false;');
+  if (names.length > 0) await test.client.exec(`truncate ${names.map((n) => `"${n}"`).join(', ')} restart identity cascade`);
+  await test.client.query('delete from hunts where week <> $1', [firstHuntWeek]);
+}

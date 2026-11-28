@@ -220,7 +220,8 @@ async function dispatch(c: Context, deps: DispatchDeps): Promise<Response> {
     (error: unknown) => deps.log.error({ err: error }, 'post-commit release failed'),
   );
 
-  return c.json({ ok: true, value: value ?? null });
+  // a void method answers { ok: true } with no value (JSON leaves undefined out); null stays a value
+  return c.json(value === undefined ? { ok: true } : { ok: true, value });
 }
 
 async function authenticate(c: Context, deps: DispatchDeps): Promise<SessionReader | null> {
