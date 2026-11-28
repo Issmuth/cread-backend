@@ -76,7 +76,7 @@ export function profileService(ctx: ServiceContext): Repositories['profile'] {
       try {
         await ctx.tx
           .update(readers)
-          .set({ name, nameLower: name.toLowerCase(), face: card.face, onboardingDone: true })
+          .set({ name, nameLower: name.toLowerCase(), face: card.face })
           .where(eq(readers.id, me));
         // a colour face lets go of the photo Upload, and others see the name's letter again (decision I64)
         if (card.face.kind === 'colour') {
@@ -101,6 +101,12 @@ export function profileService(ctx: ServiceContext): Repositories['profile'] {
 
     async getCard(): Promise<ReaderCard> {
       return readerCard(ctx.tx, requireReader(ctx));
+    },
+
+    /** The end of onboarding, from the First_Book_Screen (decision I22): later sign-ins skip it. */
+    async finishOnboarding(): Promise<void> {
+      const me = requireReader(ctx);
+      await ctx.tx.update(readers).set({ onboardingDone: true }).where(eq(readers.id, me));
     },
 
     async getMyProfile(): Promise<MyProfile> {

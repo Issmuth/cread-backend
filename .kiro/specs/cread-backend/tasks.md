@@ -297,23 +297,23 @@ Notes for every task:
     - **Validates: Requirements 7.3, 7.4**
 
 - [ ] 16. App integration (in `../cread`)
-  - [ ] 16.1 Switch the registry
+  - [x] 16.1 Switch the registry
     - `EXPO_PUBLIC_BACKEND=http|mock`; the Mock_Backend stays the default for development and the Screen_Gallery
     - _Requirements: 36.2_
 
-  - [ ] 16.2 Connect the Live_Channel
+  - [x] 16.2 Connect the Live_Channel
     - Open while in the foreground, map areas to TanStack Query invalidations, reconnect with backoff and refetch active queries
     - _Requirements: 36.4, 28.4_
 
-  - [ ] 16.3 Download and cache book texts
+  - [x] 16.3 Download and cache book texts
     - Download a Book_Version on first open, store it, load it through the `BundledBook` path, and map positions across versions
     - _Requirements: 36.6, 11.3, 11.4_
 
-  - [ ] 16.4 Register for push and route taps
+  - [x] 16.4 Register for push and route taps
     - Register the Push_Token after permission; open the notification's screen with `openScreen`
     - _Requirements: 36.5, 29.1_
 
-  - [ ] 16.5 Upload pictures through pre-signed URLs
+  - [x] 16.5 Upload pictures through pre-signed URLs
     - Face photos, own-book covers and paper-book photos
     - _Requirements: 36.7, 27.1_
 
@@ -321,7 +321,7 @@ Notes for every task:
     - Once Open question 5 is settled, add the designed empty states to every screen whose data can be empty; keep the production build on the mock until then
     - _Requirements: 36.8_
 
-  - [ ] 16.7 Leave out Sign in with Apple on Android
+  - [x] 16.7 Leave out Sign in with Apple on Android
     - Hide "Continue with Apple" on the Sign_Up_Screen and Log_In_Screen when `Platform.OS === 'android'`
     - _Requirements: 36.9, 6.2_
 

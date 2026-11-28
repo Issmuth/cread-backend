@@ -66,6 +66,7 @@ export const SCHEMAS = {
     saveCard: z.tuple([z.object({ name: readerName, face: faceChoice })]),
     getCard: z.tuple([]),
     getMyProfile: z.tuple([]),
+    finishOnboarding: z.tuple([]),
   },
   catalogue: {
     getBook: z.tuple([id]),

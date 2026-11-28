@@ -52,7 +52,7 @@ describe('ProfileRepo (Requirements 6.7, UI 22, 26.8, 61)', () => {
     expect((await api.rpc('profile', 'checkName', ['ab'], { token: bo })).status).toBe(400);
   });
 
-  it('saves the card, records onboarding done, and refuses a taken name with conflict', async () => {
+  it('saves the card, refuses a taken name with conflict, and records onboarding done at its end', async () => {
     const ada = await api.signUp('ada@example.com');
     const bo = await api.signUp('bo@example.com');
     expect(
@@ -67,9 +67,12 @@ describe('ProfileRepo (Requirements 6.7, UI 22, 26.8, 61)', () => {
     });
     expect(api.published).toContainEqual({ readers: [await readerOf(ada)], areas: ['profile'] });
 
+    // the card is not the end of onboarding; the First_Book_Screen is (decision I22)
+    const logIn = () => api.rpc('auth', 'logIn', ['ada@example.com', 'correct horse']);
+    expect((await logIn()).body).toMatchObject({ value: { onboardingDone: false } });
+    expect((await api.rpc('profile', 'finishOnboarding', [], { token: ada })).body).toEqual({ ok: true });
     // a second phone logs in to the same state (Requirement 6.7)
-    const again = await api.rpc('auth', 'logIn', ['ada@example.com', 'correct horse']);
-    expect(again.body).toEqual({ ok: true, value: { signedIn: true, onboardingDone: true, email: 'ada@example.com' } });
+    expect((await logIn()).body).toEqual({ ok: true, value: { signedIn: true, onboardingDone: true, email: 'ada@example.com' } });
   });
 
   it('counts the profile from the Database', async () => {
