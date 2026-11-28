@@ -343,7 +343,7 @@ Notes for every task:
     - `docs/deploy.md`: EthioDeploy setup (API and Worker services from the image, PostgreSQL and Redis add-ons, environment variables, domains) and the same on one fallback Host, with the move steps
     - _Requirements: 34.1, 34.2, 34.3, 34.4_
 
-  - [ ] 18.3 Write the runbook and test a restore
+  - [x] 18.3 Write the runbook and test a restore
     - `docs/runbook.md`: deploy, roll back, migrate, rotate secrets, restore a Backup into Staging and check it
     - _Requirements: 33.4_
 
