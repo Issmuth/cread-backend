@@ -28,6 +28,17 @@ export interface LiveHub {
   connected(): number;
 }
 
+/** Publishing alone, for a process with no connections of its own (the Worker). */
+export function livePublisher(publisher: Pick<LiveRedis, 'publish'>): Pick<LiveHub, 'publish'> {
+  return {
+    async publish(readers, areas) {
+      if (areas.length === 0) return;
+      const body = JSON.stringify({ areas: [...new Set(areas)] });
+      await Promise.all([...new Set(readers)].map((reader) => publisher.publish(channelOf(reader), body)));
+    },
+  };
+}
+
 export function createLiveHub(publisher: Pick<LiveRedis, 'publish'>, subscriber: Omit<LiveRedis, 'publish'>): LiveHub {
   const sockets = new Map<string, Set<(message: LiveMessage) => void>>();
 
@@ -45,11 +56,7 @@ export function createLiveHub(publisher: Pick<LiveRedis, 'publish'>, subscriber:
   });
 
   return {
-    async publish(readers, areas) {
-      if (areas.length === 0) return;
-      const body = JSON.stringify({ areas: [...new Set(areas)] });
-      await Promise.all([...new Set(readers)].map((reader) => publisher.publish(channelOf(reader), body)));
-    },
+    publish: livePublisher(publisher).publish,
 
     async connect(reader, send) {
       let listeners = sockets.get(reader);

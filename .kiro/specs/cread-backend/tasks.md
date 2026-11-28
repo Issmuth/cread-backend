@@ -268,11 +268,11 @@ Notes for every task:
     - **Validates: Requirements 28.2, 28.3**
 
 - [ ] 15. Jobs and push
-  - [ ] 15.1 Set up the Job_Queue and schedules
+  - [x] 15.1 Set up the Job_Queue and schedules
     - BullMQ queues, repeatable schedules of design component 8, idempotency keys, 5 retries with backoff, failed jobs kept
     - _Requirements: 30.1, 30.2, 30.3_
 
-  - [ ] 15.2 Write the job processors
+  - [x] 15.2 Write the job processors
     - Day close, week close, race close, exchange lapse, read-along and daily-part notices, weekly hunt, upload clean-up; each calls the shared rule in its own transaction
     - _Requirements: 13.3, 14.3, 15.5, 16.3, 19.4, 21.4, 27.4, 30.1_
 
@@ -288,7 +288,7 @@ Notes for every task:
     - `pg_dump` compressed to the Object_Store with 14 daily and 8 weekly kept, encrypted with the operator's key
     - _Requirements: 33.4, 39.2_
 
-  - [ ]* 15.6 Write property test for job idempotence
+  - [x]* 15.6 Write property test for job idempotence
     - **Property 12: Jobs are idempotent**
     - **Validates: Requirements 30.2**
 

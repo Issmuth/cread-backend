@@ -1,5 +1,6 @@
 /** Shelves, reading progress and the page log (Requirement 12). */
 import type { ShelfName } from '@core/domain';
+import { sql } from 'drizzle-orm';
 import { boolean, doublePrecision, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
 
 import { books } from './catalogue';
@@ -51,7 +52,14 @@ export const readingStates = pgTable(
     dailyParts: boolean('daily_parts').notNull().default(false),
     borrowedOn: isoDate('borrowed_on'),
   },
-  (t) => [primaryKey({ columns: [t.reader, t.bookId] }), index('reading_states_book').on(t.bookId, t.furthestPage)],
+  (t) => [
+    primaryKey({ columns: [t.reader, t.bookId] }),
+    index('reading_states_book').on(t.bookId, t.furthestPage),
+    // the hourly daily-part notice reads only the books with Daily parts on
+    index('reading_states_daily_parts')
+      .on(t.reader)
+      .where(sql`${t.dailyParts}`),
+  ],
 );
 
 /** Pages read per reader, Local_Day and book: the source of today's pages, streaks, quests and seals. */

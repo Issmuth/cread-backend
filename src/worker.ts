@@ -1,15 +1,48 @@
 /**
- * The Worker process (ROLE=worker). The Job_Queue's processors and schedules arrive with task 15.1;
- * until then it starts, reports its version and waits for the stop signal.
+ * The Worker process (ROLE=worker): runs the Job_Queue's schedules and on-demand jobs (Requirement 30;
+ * decision I66) against the Database, publishing Invalidation_Events to the Live_Channel after each
+ * unit's commit.
  */
+import { Redis } from 'ioredis';
+import pg from 'pg';
+
 import type { Config } from './config/config';
 import type { Logger } from './config/logger';
+import { createDb } from './db/client';
+import { bullJobQueue, startJobWorker } from './jobs/queue';
+import { SWEEPS } from './jobs/sweeps';
 import { onShutdown } from './lifecycle';
+import { livePublisher } from './live/hub';
+import { systemClock } from './services/clock';
 import { VERSION } from './shared/version';
+import { r2UploadStore } from './storage/uploads';
 
-export function startWorker(_config: Config, log: Logger): void {
+export async function startWorker(config: Config, log: Logger): Promise<void> {
+  const pool = new pg.Pool({ connectionString: config.DATABASE_URL, max: config.DATABASE_POOL_SIZE });
+  pool.on('error', (error) => log.error({ err: error }, 'database pool error'));
+  const db = createDb(pool);
+  // BullMQ blocks on its connection, so it must not give up on a command (maxRetriesPerRequest: null)
+  const connection = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null });
+  connection.on('error', (error) => log.warn({ err: error.message }, 'redis error'));
+  const publisher = new Redis(config.REDIS_URL);
+  publisher.on('error', (error) => log.warn({ err: error.message }, 'redis publisher error'));
+
+  const queue = bullJobQueue(connection);
+  const r2 = { endpoint: config.R2_ENDPOINT, accessKeyId: config.R2_ACCESS_KEY_ID, secretAccessKey: config.R2_SECRET_ACCESS_KEY };
+  const worker = await startJobWorker({
+    connection,
+    sweepDeps: {
+      db,
+      events: livePublisher(publisher),
+      enqueue: (job) => queue.enqueue(job),
+      uploads: r2UploadStore({ ...r2, bucket: config.R2_UPLOADS_BUCKET }),
+    },
+    sweeps: SWEEPS,
+    onDemand: {},
+    now: () => systemClock.now(),
+    log,
+  });
   log.info({ version: VERSION }, 'worker started');
-  // keeps the process alive until the job queue holds it open
-  const idle = setInterval(() => undefined, 60_000);
-  onShutdown(log, [() => Promise.resolve(clearInterval(idle))]);
+
+  onShutdown(log, [() => worker.close(), () => queue.close(), () => pool.end(), () => publisher.quit(), () => connection.quit()]);
 }

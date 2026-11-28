@@ -27,6 +27,7 @@ import { cdnBookTexts } from './storage/bookText';
 import type { Config } from './config/config';
 import type { Logger } from './config/logger';
 import { onShutdown } from './lifecycle';
+import { bullJobQueue } from './jobs/queue';
 import { createLiveHub } from './live/hub';
 import { mountLive } from './live/routes';
 import { VERSION } from './shared/version';
@@ -66,6 +67,10 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
   const subscriber = new Redis(config.REDIS_URL);
   subscriber.on('error', (error) => log.warn({ err: error.message }, 'redis subscriber error'));
   const hub = createLiveHub(redis, subscriber);
+  // the Job_Queue gets its own connection: BullMQ's commands must not share the fail-fast one
+  const queueConnection = new Redis(config.REDIS_URL);
+  queueConnection.on('error', (error) => log.warn({ err: error.message }, 'redis queue error'));
+  const queue = bullJobQueue(queueConnection);
   const events = hub;
   const { upgradeWebSocket, injectWebSocket } = createNodeWebSocket({ app });
   mountLive(app, { hub, authenticate: sessionReader(auth, db), clock: systemClock, upgradeWebSocket });
@@ -85,9 +90,7 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
     limiter,
     services: createServices({ auth, limiter, texts: cdnBookTexts(), places: cachedPlaceSearch(venueSearch, () => systemClock.now()) }),
     events,
-    // the Job_Queue (task 15) replaces this
-
-    jobs: { enqueue: async (job) => log.debug({ job: job.name }, 'job (no queue yet)') },
+    jobs: queue,
     allowedCores: config.ALLOWED_CORE_COMMITS,
     uploads: cdnUploadSigner(config.CDN_BASE_URL, config.CDN_SIGNING_KEY),
   });
@@ -100,6 +103,8 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
   onShutdown(log, [
     () => new Promise<void>((resolve) => server.close(() => resolve())),
     () => pool.end(),
+    () => queue.close(),
+    () => queueConnection.quit(),
     () => subscriber.quit(),
     () => redis.quit(),
   ]);

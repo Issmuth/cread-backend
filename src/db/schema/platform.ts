@@ -70,3 +70,11 @@ export const idempotency = pgTable(
   },
   (t) => [index('idempotency_at').on(t.at)],
 );
+
+/**
+ * What a job has done once and must never do again, by its idempotency key (Requirement 30.2): a notice
+ * pushed, a week's hunt chosen. BullMQ forgets a completed job's id after a while; this does not.
+ */
+export const jobMarks = pgTable('job_marks', { key: text('key').primaryKey(), at: instant('at').notNull() }, (t) => [
+  index('job_marks_at').on(t.at),
+]);

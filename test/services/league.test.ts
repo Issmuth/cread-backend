@@ -156,13 +156,14 @@ describe('the week close (Requirements 14.3, 14.5)', () => {
       .insert(cohortMembers)
       .values(ids.map((reader, i) => ({ cohort: ['c-a', 'c-b', 'c-c'][i % 3] ?? 'c-a', reader, xp: 0, seat: i })));
     const report = await closeWeekBatch(test.db, WEEK_END);
-    expect(report).toEqual({ closedCohorts: 3, readers: 65, formedCohorts: 3 });
+    expect(report).toMatchObject({ closedCohorts: 3, readers: 65, formedCohorts: 3 });
+    expect(report.members).toHaveLength(65);
     const members = await test.db.select().from(cohortMembers);
     expect(new Set(members.map((m) => m.reader)).size).toBe(65);
     const sizes = new Map<string, number>();
     for (const m of members) sizes.set(m.cohort, (sizes.get(m.cohort) ?? 0) + 1);
     expect([...sizes.values()].sort()).toEqual([21, 22, 22]);
     // a second close finds nothing left
-    expect(await closeWeekBatch(test.db, WEEK_END)).toEqual({ closedCohorts: 0, readers: 0, formedCohorts: 0 });
+    expect(await closeWeekBatch(test.db, WEEK_END)).toEqual({ closedCohorts: 0, readers: 0, formedCohorts: 0, members: [] });
   });
 });

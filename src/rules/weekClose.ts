@@ -109,13 +109,15 @@ export interface WeekCloseReport {
   readonly closedCohorts: number;
   readonly readers: number;
   readonly formedCohorts: number;
+  /** The readers whose week closed, to be told. */
+  readonly members: readonly ReaderId[];
 }
 
 /** Closes every cohort whose week ends at `weekEndsAt`, re-forming their readers (one transaction). */
 export async function closeWeekBatch(q: Executor, weekEndsAt: number): Promise<WeekCloseReport> {
   // the batch is locked, so a second closer (the Worker beside a reader's call) finds nothing left
   const batch = await q.select().from(cohorts).where(eq(cohorts.weekEndsAt, weekEndsAt)).orderBy(asc(cohorts.id)).for('update');
-  if (batch.length === 0) return { closedCohorts: 0, readers: 0, formedCohorts: 0 };
+  if (batch.length === 0) return { closedCohorts: 0, readers: 0, formedCohorts: 0, members: [] };
 
   const next: { reader: ReaderId; league: LeagueName; zone: string }[] = [];
   for (const cohort of batch) {
@@ -176,7 +178,7 @@ export async function closeWeekBatch(q: Executor, weekEndsAt: number): Promise<W
       formed += 1;
     }
   }
-  return { closedCohorts: batch.length, readers: next.length, formedCohorts: formed };
+  return { closedCohorts: batch.length, readers: next.length, formedCohorts: formed, members: next.map((r) => r.reader) };
 }
 
 /** The week ends that have passed by `now`, oldest first: what the Worker closes (design component 8). */

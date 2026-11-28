@@ -24,4 +24,8 @@ if (config.ROLE === 'api') {
     log.fatal({ err: error }, 'api failed to start');
     process.exit(1);
   });
-} else startWorker(config, log);
+} else
+  startWorker(config, log).catch((error: unknown) => {
+    log.fatal({ err: error }, 'worker failed to start');
+    process.exit(1);
+  });

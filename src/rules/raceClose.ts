@@ -12,7 +12,7 @@
 import type { ISODate, RaceId, RaceReader, ReaderId } from '@core/domain';
 import { daysBetween } from '@core/engines/calendarDay';
 import { CHECKPOINT_XP } from '@core/engines/raceGating';
-import { and, count, eq, inArray, isNotNull, ne } from 'drizzle-orm';
+import { and, count, eq, isNotNull, ne } from 'drizzle-orm';
 
 import { passedIds } from '../db/queries/checkpoints';
 import { bookPages, distanceOf, placing, racePagesOf, racers, raceRow } from '../db/queries/races';
@@ -114,15 +114,4 @@ export async function settleReadersRaces(q: Executor, reader: ReaderId, today: I
   let changed = false;
   for (const r of mine) changed = (await settleRace(q, r.id, today)).changed || changed;
   return changed;
-}
-
-/** Every running race, settled to each one's today in UTC: what the Worker runs every 15 minutes. */
-export async function settleAllRaces(q: Executor, today: ISODate): Promise<number> {
-  const running = await q
-    .select({ id: races.id })
-    .from(races)
-    .where(inArray(races.state, ['running']));
-  let closed = 0;
-  for (const r of running) if ((await settleRace(q, r.id, today)).closed) closed += 1;
-  return closed;
 }

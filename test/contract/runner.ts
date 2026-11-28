@@ -22,13 +22,8 @@ import { memoryObjectStore } from '../../src/storage/objectStore';
 import { FEATURED_SINCE, importCatalogue } from '../../tools/ingest/catalogue';
 import { testApi, TEST_BASE, TEST_CORE, type TestApi } from '../support/api';
 import { openTestDb, truncateAllButCatalogue, type RanStatement, type TestDb } from '../support/db';
-import { closeReaderDay } from '../../src/rules/dayClose';
-import { cleanupUploads } from '../../src/services/uploads';
 import { memoryUploadStore } from '../../src/storage/uploads';
-import { lapseExchange } from '../../src/rules/exchange';
-import { settleAllRaces } from '../../src/rules/raceClose';
-import { closeWeekBatch, dueWeekEnds } from '../../src/rules/weekClose';
-import { localDay } from '../../src/services/zone';
+import { SWEEPS, type SweepDeps } from '../../src/jobs/sweeps';
 import { sequentialScans } from './queryPlan';
 import { CONTRACT_GROUPS } from './gated';
 
@@ -112,16 +107,17 @@ export function runContract(group: readonly RepoName[]): void {
     // last in the file, after every case of the group has run (Requirement 32.3, task 2.4)
     it('runs no statement the cases ran as a sequential scan of a growing table', async () => {
       if (ran.length === 0) return;
-      // the Worker's scheduled rules too, two weeks on, so every week-, race- and swap-close runs
+      // the Worker's scheduled sweeps too, a day and three weeks on (past the read-along's first entry at
+      // 09:00), so every day-, week-, race- and swap-close and every notice runs
       await freshDemo();
-      const later = GRAPH.demoInstant + 15 * 86_400_000;
-      await test.db.transaction(async (tx) => {
-        await closeReaderDay(tx, GRAPH.userId, later, GRAPH.zone);
-        for (const at of await dueWeekEnds(tx, later)) await closeWeekBatch(tx, at);
-        await settleAllRaces(tx, localDay(later, GRAPH.zone));
-        await lapseExchange(tx, later);
-        await cleanupUploads(tx, memoryUploadStore(), later);
-      });
+      const deps: SweepDeps = {
+        db: test.db,
+        events: { publish: async () => undefined },
+        enqueue: async () => undefined,
+        uploads: memoryUploadStore(),
+      };
+      for (const later of [GRAPH.demoInstant + 86_400_000, Date.parse('2027-05-03T06:00:00Z')])
+        for (const sweep of Object.values(SWEEPS)) await sweep(deps, later);
       expect(await sequentialScans(test.client, ran)).toEqual([]);
     }, 120_000);
 
