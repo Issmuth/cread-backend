@@ -4,6 +4,7 @@
  * both to the RPC layer.
  */
 import { serve } from '@hono/node-server';
+import { createNodeWebSocket } from '@hono/node-ws';
 import { Redis } from 'ioredis';
 import pg from 'pg';
 
@@ -26,6 +27,8 @@ import { cdnBookTexts } from './storage/bookText';
 import type { Config } from './config/config';
 import type { Logger } from './config/logger';
 import { onShutdown } from './lifecycle';
+import { createLiveHub } from './live/hub';
+import { mountLive } from './live/routes';
 import { VERSION } from './shared/version';
 
 export async function startServer(config: Config, log: Logger): Promise<void> {
@@ -59,10 +62,13 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
   mountAuth(app, auth, log);
   mountBookText(app, db);
   const limiter = redisRateLimiter(redis);
-  const events = {
-    publish: async (readers: readonly string[], areas: readonly string[]) =>
-      log.debug({ readers, areas }, 'invalidation (no live channel yet)'),
-  };
+  // a connection in subscriber mode serves nothing else; it queues while reconnecting and resubscribes after
+  const subscriber = new Redis(config.REDIS_URL);
+  subscriber.on('error', (error) => log.warn({ err: error.message }, 'redis subscriber error'));
+  const hub = createLiveHub(redis, subscriber);
+  const events = hub;
+  const { upgradeWebSocket, injectWebSocket } = createNodeWebSocket({ app });
+  mountLive(app, { hub, authenticate: sessionReader(auth, db), clock: systemClock, upgradeWebSocket });
   mountInvites(app, { db, clock: systemClock, authenticate: sessionReader(auth, db), events });
   const r2 = { endpoint: config.R2_ENDPOINT, accessKeyId: config.R2_ACCESS_KEY_ID, secretAccessKey: config.R2_SECRET_ACCESS_KEY };
   mountUploads(app, {
@@ -78,8 +84,9 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
     authenticate: sessionReader(auth, db),
     limiter,
     services: createServices({ auth, limiter, texts: cdnBookTexts(), places: cachedPlaceSearch(venueSearch, () => systemClock.now()) }),
-    // the Live_Channel (task 14) and the Job_Queue (task 15) replace these
     events,
+    // the Job_Queue (task 15) replaces this
+
     jobs: { enqueue: async (job) => log.debug({ job: job.name }, 'job (no queue yet)') },
     allowedCores: config.ALLOWED_CORE_COMMITS,
     uploads: cdnUploadSigner(config.CDN_BASE_URL, config.CDN_SIGNING_KEY),
@@ -88,6 +95,12 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
   const server = serve({ fetch: app.fetch, port: config.PORT, hostname: '0.0.0.0' }, (info) =>
     log.info({ port: info.port, version: VERSION }, 'api listening'),
   );
+  injectWebSocket(server);
 
-  onShutdown(log, [() => new Promise<void>((resolve) => server.close(() => resolve())), () => pool.end(), () => redis.quit()]);
+  onShutdown(log, [
+    () => new Promise<void>((resolve) => server.close(() => resolve())),
+    () => pool.end(),
+    () => subscriber.quit(),
+    () => redis.quit(),
+  ]);
 }

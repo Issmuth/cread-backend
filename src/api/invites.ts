@@ -41,7 +41,8 @@ export function mountInvites(app: Hono, deps: InviteDeps): void {
       );
     if (blocked !== undefined) return c.json(errorBody('conflict', 'This invite link cannot be used'), 409);
     await befriend(deps.db, me, invite.reader, deps.clock.now());
-    await deps.events.publish([me, invite.reader], ['friend', 'feed', 'profile']);
+    // the friendship is saved; a lost event costs only a refetch when the phone reconnects (decision I65)
+    await deps.events.publish([me, invite.reader], ['friend', 'feed', 'profile']).catch(() => undefined);
     return c.json({ ok: true, value: { friend: invite.reader } });
   });
 }

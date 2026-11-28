@@ -27,6 +27,7 @@ import { bookCheckpoints, standingIn } from '../db/queries/checkpoints';
 import { minutesOn, pagesOn, readingPace, xpBetween } from '../db/queries/daily';
 import { dailyQuests, localDayBounds } from '../db/queries/quests';
 import { addXp, XP_PER_PAGE } from '../db/queries/xp';
+import { raceRivals } from '../db/queries/races';
 import { readerSummaries } from '../db/queries/readers';
 import { sealOfFinish } from '../db/queries/seals';
 import { ensureReadingState, moveToFrontOfReading, requireBook } from '../db/queries/shelves';
@@ -168,6 +169,9 @@ export function readingService(ctx: ServiceContext): Repositories['reading'] {
         ctx.events.invalidate([me], ['reading', 'streak', 'quest', 'race', 'league', 'profile', 'seal']);
         if (friends.length > 0)
           ctx.events.invalidate(friends, ['reading', 'race', 'quest', 'friend', ...(wrote > 0 ? (['feed'] as const) : [])]);
+        // racers who are not friends still see the track move (Requirement 28.2)
+        const rivals = (await raceRivals(q, me, bookId)).filter((r) => !friends.includes(r));
+        if (rivals.length > 0) ctx.events.invalidate(rivals, ['race']);
       } else {
         await q
           .update(readingStates)

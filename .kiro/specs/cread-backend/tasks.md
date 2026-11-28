@@ -254,16 +254,16 @@ Notes for every task:
     - **Property 18: Uploads stay private**
     - **Validates: Requirements 27.3, 27.4**
 
-- [ ] 14. Live_Channel
-  - [ ] 14.1 Serve the Live_Channel
+- [x] 14. Live_Channel
+  - [x] 14.1 Serve the Live_Channel
     - `/live` over WebSocket with an SSE fallback, Session_Token authentication, Redis pub/sub per reader, 25-second heartbeats
     - _Requirements: 28.1, 28.3, 28.4_
 
-  - [ ] 14.2 Emit Invalidation_Events from the services
+  - [x] 14.2 Emit Invalidation_Events from the services
     - Each service records the areas and readers its writes affect (race moves, chat, notes, inbox, swaps); events are published after commit only
     - _Requirements: 28.2, 15.3, 17.4, 22.3, 25.3_
 
-  - [ ]* 14.3 Write property test for fan-out
+  - [x]* 14.3 Write property test for fan-out
     - **Property 13: Events reach the right readers**
     - **Validates: Requirements 28.2, 28.3**
 

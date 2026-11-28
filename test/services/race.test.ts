@@ -81,6 +81,18 @@ describe('RaceRepo (Requirements 15.1, 15.4; UI 47, 48)', () => {
     expect((await ok<{ readers: unknown[] }>('race', 'join', [race.id], bo)).readers).toHaveLength(2);
   });
 
+  it('tells a racer who is not a friend that the track moved (Requirement 28.2)', async () => {
+    const race = await ok<{ id: string }>('race', 'create', [newRace([boId])]);
+    // only invited: not told
+    api.published.length = 0;
+    await ok('reading', 'recordPageTurn', ['crime', 3]);
+    expect(api.published.filter((e) => e.readers.includes(boId))).toEqual([]);
+    await ok('race', 'join', [race.id], bo);
+    api.published.length = 0;
+    await ok('reading', 'recordPageTurn', ['crime', 4]);
+    expect(api.published.filter((e) => e.readers.includes(boId))).toEqual([{ readers: [boId], areas: ['race'] }]);
+  });
+
   it('declines an invite, and hides a race from readers outside it', async () => {
     const race = await ok<{ id: string }>('race', 'create', [newRace([boId])]);
     await ok('race', 'decline', [race.id], bo);

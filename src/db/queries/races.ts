@@ -10,7 +10,8 @@
  */
 import type { BookId, ISODate, Race, RaceId, RaceReader, ReaderId, TrackMarker } from '@core/domain';
 import { daysBetween } from '@core/engines/calendarDay';
-import { and, asc, eq, or } from 'drizzle-orm';
+import { and, asc, eq, ne, or } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 
 import { RepoError } from '../../rpc/errors';
 import { books, checkpoints, raceReaders, races } from '../schema';
@@ -145,4 +146,25 @@ export async function raceView(q: Executor, race: RaceRow, viewer: ReaderId | nu
     if (leader !== undefined && leader.reader.id !== viewer) out.ghost = Math.round((racePagesOf(race, leader) / leaderDays) * myDays);
   }
   return out;
+}
+
+/** The other joined readers of the reader's unfinished races on a book, whose tracks move as they read. */
+export async function raceRivals(q: Executor, me: ReaderId, bookId: BookId): Promise<ReaderId[]> {
+  const mine = alias(raceReaders, 'mine');
+  const rows = await q
+    .selectDistinct({ reader: raceReaders.reader })
+    .from(mine)
+    .innerJoin(races, eq(races.id, mine.race))
+    .innerJoin(raceReaders, eq(raceReaders.race, mine.race))
+    .where(
+      and(
+        eq(mine.reader, me),
+        eq(mine.joined, true),
+        eq(races.bookId, bookId),
+        ne(races.state, 'finished'),
+        eq(raceReaders.joined, true),
+        ne(raceReaders.reader, me),
+      ),
+    );
+  return rows.map((r) => r.reader as ReaderId);
 }
