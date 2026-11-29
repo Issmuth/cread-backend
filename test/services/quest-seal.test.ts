@@ -50,6 +50,9 @@ describe('QuestRepo (Requirement 16; UI 29)', () => {
     ]);
     const board = await ok<{ daily: { kind: string }[]; month: unknown; hunt: WeeklyHunt }>('quest', 'getBoard');
     expect(board.daily.map((d) => d.kind)).toEqual(['readGoal', 'passCheckpoint', 'readTogether']);
+    // no friend to read with: the together quest has no partner, and the reader's own pages do not fill it
+    expect(board.daily[2]).toMatchObject({ kind: 'readTogether', progress: 0 });
+    expect(board.daily[2]).not.toHaveProperty('partner');
     expect(board.month).toEqual({ pagesRead: 40, target: 300 });
     expect(board.hunt.lines).toHaveLength(5);
     // the curated hunt carried into the Demo_Date's week, with that week's ids
