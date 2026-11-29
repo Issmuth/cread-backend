@@ -56,7 +56,10 @@ export const QUIET_DAYS = 3;
 export const BEHIND_CHAPTERS = 2;
 
 /** A dated diary or letter heading in the text: "_3 May._", "_9 May._" (Reference_Implementation). */
-const DATED_HEADING = /^\W?_\d{1,2} [A-Z][a-z]+\./;
+// the italics underscore, or the zero-width space the Text_Pipeline now prints for it (device review)
+const DATED_HEADING = /^\W?[_\u200B]\d{1,2} [A-Z][a-z]+\./;
+/** A mark as written (`_3 May.`) and as the typeset text holds it. */
+const markForms = (mark: string): string[] => [mark, mark.replace(/_/g, '\u200B')];
 
 type ClubRow = typeof clubs.$inferSelect;
 
@@ -192,8 +195,8 @@ export function clubService(deps: ClubServiceDeps) {
       const textEnd = Math.max(0, offset - PARAGRAPH_SEPARATOR.length);
       return entries.map((e) => {
         if (e.mark === undefined) return { ...e };
-        const mark = e.mark;
-        const i = book.paragraphs.findIndex((p) => p.slice(0, mark.length + 2).includes(mark));
+        const forms = markForms(e.mark);
+        const i = book.paragraphs.findIndex((p) => forms.some((m) => p.slice(0, m.length + 2).includes(m)));
         if (i < 0) return { ...e };
         const next = book.paragraphs.findIndex((p, j) => j > i && DATED_HEADING.test(p));
         return { ...e, at: starts[i] ?? 0, end: next < 0 ? textEnd : (starts[next] ?? textEnd) };
