@@ -33,7 +33,7 @@ Owners: **[you]** needs your accounts, money, content or judgement; **[me]** is 
 - [ ] 1. Source control
   - [ ] 1.1 Put the backend on GitHub **[you]**
     - Create `Issmuth/cread-backend` (private is fine) in the same account as the app, so the submodule's relative URL `../cread` resolves; I push `main` once it exists
-  - [ ] 1.2 Push the app's integration branch **[me]**
+  - [x] 1.2 Push the app's integration branch **[me]**
     - Push `feat/backend-integration`, so the commit the backend pins is on GitHub for Render's build
   - [x] 1.3 Commit the EAS project link **[me]**
     - The `app.json` changes your `eas init` made (`extra.eas.projectId`, `owner: cread-app`)
@@ -54,18 +54,18 @@ Owners: **[you]** needs your accounts, money, content or judgement; **[me]** is 
   - [ ]* 2.10 An error-tracking DSN
 
 - [ ] 3. Code still needed **[me]**
-  - [ ] 3.1 The dictionary from Wiktionary (backend 10.6, the dictionary half)
-    - An ingest step from kaikki.org's English extract: part of speech and first senses, inflected forms mapped to their base word, into the `dictionary` table; the WordRepo looks a tapped word up through its base form, so any word in a book has a definition, not just the Prototype's sample
-    - Tests for inflected and archaic words; the query-plan check over the lookup
-  - [ ] 3.2 Books and pictures from one Worker address
+  - [x] 3.1 The dictionary from Wiktionary (backend 10.6, the dictionary half)
+    - A long press on any word opens the Word_Sheet (decision I84): the WordRepo looks the word up in the `dictionary` table, and on a miss from kaikki.org's Wiktionary extract (inflected forms through their base word), keeping the answer; 2,500 hard words from the published books are imported ahead as a warm cache (decision I82)
+    - Tests for inflected words, missing and unreachable words, and the long press; the lookup reads the table by its primary key, so it needs no query-plan check
+  - [x] 3.2 Books and pictures from one Worker address
     - The uploads edge Worker also serves the public books bucket, so `CDN_BASE_URL` is the Worker's `workers.dev` address and no domain is needed; tests for both paths
-  - [ ] 3.3 Hide "Continue with Google" while it is not configured
+  - [x] 3.3 Hide "Continue with Google" while it is not configured
     - The app shows Google sign-in only when its build says Google is set up, so no one meets a sign-in that cannot work
-  - [ ] 3.4 Build profiles
+  - [x] 3.4 Build profiles
     - `eas.json` with a `preview` profile: `EXPO_PUBLIC_BACKEND=http`, `EXPO_PUBLIC_API_URL` set to Staging, `EXPO_PUBLIC_CORE_COMMIT` from the build's commit, an installable APK
-  - [ ] 3.5 Credits
+  - [x] 3.5 Credits
     - An "About and credits" row in Settings: Project Gutenberg, Wiktionary (CC BY-SA), the fonts' and Phosphor's licences, the app's version; the dictionary's licence asks for this
-  - [ ] 3.6 "Explore the demo" on the sign-in screens
+  - [x] 3.6 "Explore the demo" on the sign-in screens
     - A button on the Welcome and Log_In screens that signs straight into the shared demo account (`corvid@mail.example`), shown only in builds whose profile sets the demo credentials; judges can still sign up with their own account
     - The server refuses deleting the demo account or changing its email or password, so one judge cannot lock the others out; `npm run seed:demo -- --reset` puts the demo story back
   - [ ]* 3.7 Place search on Geoapify, and "Add a place by hand" (backend 10.6, the places half); the Prototype's venues serve until then

@@ -13,7 +13,10 @@ const bucket: UploadsBucket = {
     key === objectKey ? { body: new Blob(['jpeg bytes']).stream(), httpMetadata: { contentType: 'image/jpeg' }, httpEtag: '"e1"' } : null,
 };
 const books: UploadsBucket = {
-  get: async (key) => (key === 'books/crime/h1/text.json' ? { body: new Blob(['{"id":"crime"}']).stream(), httpMetadata: { contentType: 'application/json' } } : null),
+  get: async (key) =>
+    key === 'books/crime/h1/text.json'
+      ? { body: new Blob(['{"id":"crime"}']).stream(), httpMetadata: { contentType: 'application/json' } }
+      : null,
 };
 const env = { UPLOADS: bucket, BOOKS: books, CDN_SIGNING_KEY: KEY };
 
@@ -56,6 +59,8 @@ describe('Uploads CDN edge (Requirement 27.3, decision I74)', () => {
     expect((await handle(new Request('https://cread-cdn.example.workers.dev/books/crime/h2/text.json'), env, NOW)).status).toBe(404);
     // a picture still needs its signature, and without a books bucket the path is refused
     expect((await handle(new Request(`https://cread-cdn.example.workers.dev/${objectKey}`), env, NOW)).status).toBe(403);
-    expect((await handle(new Request('https://x.workers.dev/books/crime/h1/text.json'), { UPLOADS: bucket, CDN_SIGNING_KEY: KEY }, NOW)).status).toBe(403);
+    expect(
+      (await handle(new Request('https://x.workers.dev/books/crime/h1/text.json'), { UPLOADS: bucket, CDN_SIGNING_KEY: KEY }, NOW)).status,
+    ).toBe(403);
   });
 });

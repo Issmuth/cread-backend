@@ -14,6 +14,7 @@ import { mountInvites } from './api/invites';
 import { mountPush } from './api/push';
 import { mountUploads } from './api/uploads';
 import { cdnUploadSigner, r2UploadStore } from './storage/uploads';
+import { kaikkiWords, rememberMisses } from './storage/wiktionary';
 import { createAuth, sessionReader } from './auth/auth';
 import { resendSender } from './auth/email';
 import { mountAuth } from './auth/routes';
@@ -119,6 +120,8 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
       texts: cdnBookTexts(),
       places: cachedPlaceSearch(venueSearch, () => clock.now()),
       lockDemo: config.ENVIRONMENT === 'staging',
+      // any word the dictionary lacks, from Wiktionary through kaikki.org (decision I84)
+      words: rememberMisses(kaikkiWords(), () => clock.now()),
     }),
     events,
     jobs: queue,

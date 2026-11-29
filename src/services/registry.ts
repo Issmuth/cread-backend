@@ -28,6 +28,7 @@ import { settingsService } from './settings';
 import { shelfService } from './shelf';
 import { streakService } from './streak';
 import { swapService } from './swap';
+import type { WordSource } from '../storage/wiktionary';
 import { wordService } from './word';
 
 export interface ServiceDeps {
@@ -35,6 +36,8 @@ export interface ServiceDeps {
   readonly limiter: RateLimiter;
   readonly texts: BookTextLoader;
   readonly places: PlaceSearch;
+  /** Defines words the dictionary table lacks (decision I84); without it they are not_found. */
+  readonly words?: WordSource;
   /** Staging only: the shared demo account is locked (decision I83). */
   readonly lockDemo?: boolean;
 }
@@ -57,7 +60,7 @@ export function createServices(deps: ServiceDeps): ServiceRegistry {
     feed: feedService,
     note: noteService,
     club: clubService(deps),
-    word: wordService,
+    word: wordService(deps.words),
     place: placeService(deps),
     exchange: exchangeService,
     swap: swapService,

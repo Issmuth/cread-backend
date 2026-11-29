@@ -16,6 +16,7 @@ import { createLogger } from '../../src/config/logger';
 import { systemClock } from '../../src/services/clock';
 import { r2ObjectStore } from '../../src/storage/objectStore';
 import { importCatalogue } from './catalogue';
+import { dictionarySize, importDictionary, readDictionary } from './dictionary';
 
 const env = z
   .object({
@@ -59,6 +60,10 @@ async function main(): Promise<number> {
       },
       { appRoot: env.data.APP_ROOT, ...(all ? {} : { only }), log: (line) => log.info(line) },
     );
+    // the Wiktionary dictionary beside the Prototype's words (decision I77)
+    const db = createDb(pool);
+    const added = await importDictionary(db, readDictionary());
+    log.info({ added, total: await dictionarySize(db) }, 'dictionary imported');
     log.info(
       {
         published: report.published.length,

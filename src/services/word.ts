@@ -1,28 +1,40 @@
 /**
  * WordRepo (Requirement 18; UI Requirements 38.1 to 38.4, 46), ported from the Reference_Implementation
- * (`vendor/cread/src/data/mock/repos/word.ts`): the dictionary (the Prototype's entries until a dataset is
- * chosen, open question 2, decision I59), and saved words due by the Shared_Core's Word_Scheduler: saved
+ * (`vendor/cread/src/data/mock/repos/word.ts`): the dictionary, and saved words due by the Shared_Core's
+ * Word_Scheduler. Any word can be looked up (decision I84): one the `dictionary` table lacks is defined
+ * from Wiktionary through the WordSource and kept, so a word is fetched once; the source remembers its
+ * "no definition" answers for a day (`rememberMisses`). The table starts with the Prototype's words and the imported
+ * ones (decisions I59, I82). Saved words are saved
  * for the next day, then as each rating says, all on the reader's Local_Day. Words compare trimmed and
  * ignoring case.
  */
 import type { Repositories } from '@core/data/repositories';
 import type { BookId, DictionaryEntry, SavedWord, WordRating } from '@core/domain';
 import { nextDue } from '@core/engines/wordScheduler';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, ne } from 'drizzle-orm';
 
 import { requireBook } from '../db/queries/shelves';
 import { dictionary, savedWords } from '../db/schema';
 import { RepoError } from '../rpc/errors';
+import type { WordSource } from '../storage/wiktionary';
 import type { ServiceContext } from './context';
 import { requireReader } from './profile';
 import { localDay } from './zone';
 
 const key = (word: string): string => word.trim().toLowerCase();
+/** A word worth asking the source for: letters, with an inner apostrophe or hyphen, at most 40. */
+const isWord = (word: string): boolean => /^[a-z][a-z'-]{0,39}$/.test(word);
 
 type SavedRow = typeof savedWords.$inferSelect;
 const asSaved = (r: SavedRow): SavedWord => ({ word: r.word, bookId: r.bookId, page: r.page, savedOn: r.savedOn, due: r.due });
 
-export function wordService(ctx: ServiceContext): Repositories['word'] {
+/** The WordRepo, with the source that defines words the table lacks (none: such a word is not_found). */
+export const wordService =
+  (source?: WordSource) =>
+  (ctx: ServiceContext): Repositories['word'] =>
+    createWordRepo(ctx, source);
+
+function createWordRepo(ctx: ServiceContext, source: WordSource | undefined): Repositories['word'] {
   const q = ctx.tx;
   const today = () => localDay(ctx.clock.now(), ctx.zone);
 
@@ -39,16 +51,33 @@ export function wordService(ctx: ServiceContext): Repositories['word'] {
       return q
         .select({ word: dictionary.word, pos: dictionary.pos, definition: dictionary.definition, context: dictionary.context })
         .from(dictionary)
+        .where(ne(dictionary.definition, ''))
         .orderBy(asc(dictionary.word));
     },
 
     async lookup(word: string): Promise<DictionaryEntry> {
+      const wanted = key(word);
+      const missing = () => new RepoError('not_found', `Dictionary entry "${word}" was not found`);
       const [row] = await q
         .select({ word: dictionary.word, pos: dictionary.pos, definition: dictionary.definition, context: dictionary.context })
         .from(dictionary)
-        .where(eq(dictionary.word, key(word)));
-      if (row === undefined) throw new RepoError('not_found', `Dictionary entry "${word}" was not found`);
-      return row;
+        .where(eq(dictionary.word, wanted));
+      if (row !== undefined) {
+        if (row.definition === '') throw missing();
+        return row;
+      }
+      if (source === undefined || !isWord(wanted)) throw missing();
+      let found;
+      try {
+        found = await source.define(wanted);
+      } catch {
+        throw new RepoError('unavailable', 'The dictionary cannot be reached');
+      }
+      // a miss throws, and the call's transaction with it, so the source remembers misses itself
+      if (found === null) throw missing();
+      const entry = { word: wanted, pos: found.pos, definition: found.definition, context: '' };
+      await q.insert(dictionary).values(entry).onConflictDoNothing();
+      return entry;
     },
 
     async listSaved(): Promise<SavedWord[]> {

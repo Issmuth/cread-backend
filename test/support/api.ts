@@ -19,6 +19,7 @@ import { mountInvites } from '../../src/api/invites';
 import { mountPush } from '../../src/api/push';
 import { mountUploads } from '../../src/api/uploads';
 import { cdnUploadSigner, memoryUploadStore } from '../../src/storage/uploads';
+import type { WordSource } from '../../src/storage/wiktionary';
 import { createLogger } from '../../src/config/logger';
 import { mountRpc } from '../../src/rpc/dispatch';
 import { pinnedClock, type PinnedClock } from '../../src/services/clock';
@@ -69,7 +70,7 @@ export interface TestApi {
 export const TEST_CDN = 'https://cdn.test';
 export const TEST_CDN_KEY = 'k'.repeat(32);
 
-export function testApi(test: TestDb, options: { readonly lockDemo?: boolean } = {}): TestApi {
+export function testApi(test: TestDb, options: { readonly lockDemo?: boolean; readonly words?: WordSource } = {}): TestApi {
   const clock = pinnedClock(DEMO_NOW);
   const mail = recordingSender();
   const redis = testRedis();
@@ -101,6 +102,7 @@ export function testApi(test: TestDb, options: { readonly lockDemo?: boolean } =
       texts: vendoredBookTexts,
       places: cachedPlaceSearch(venueSearch, () => clock.now()),
       ...(options.lockDemo === undefined ? {} : { lockDemo: options.lockDemo }),
+      ...(options.words === undefined ? {} : { words: options.words }),
     }),
     events: { publish: async (readers, areas) => void published.push({ readers, areas }) },
     jobs: { enqueue: async (job) => void enqueued.push(job) },
