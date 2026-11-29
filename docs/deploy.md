@@ -76,6 +76,8 @@ test means little on a free instance.
    `cread-staging-redis`, generates `AUTH_SECRET` and `CDN_SIGNING_KEY`, and asks for the `sync: false`
    values: `DATABASE_URL` (Neon), `REDIS_URL` (the Key Value's **Connect > Internal** URL),
    `PUBLIC_BASE_URL`, `CDN_BASE_URL`, the R2 token, Resend, Google sign-in and `ALLOWED_CORE_COMMITS`.
+   `ALLOWED_CORE_COMMITS` must include the app's `eas.json` preview `EXPO_PUBLIC_CORE_COMMIT`, the commit
+   `vendor/cread` is pinned to (`src/shared/coreCommit.ts`); otherwise the APK gets `426` on every call.
 4. **Health and port.** The health check is `/healthz`; Render sets `PORT` and the API reads it.
 5. **Domain.** On the service, **Settings > Custom Domains**, add `api.staging.example.com`, set the DNS
    record Render shows, remove any `AAAA` record, and **Verify**. Render issues the certificate.
