@@ -14,6 +14,9 @@ import { RepoError } from '../rpc/errors';
 import { isPushKind, notificationOf, SETTING_OF } from './notifications';
 import { NOT_REGISTERED, RECEIPT_CHUNK, SEND_CHUNK, type PushMessage, type PushService } from './service';
 
+/** The app's Android channel for pushes from other readers (`src/device/push.ts` in the app). */
+export const PUSH_CHANNEL_ID = 'default';
+
 /** The phones a reader may have registered at once; the oldest goes when an eleventh registers. */
 export const TOKENS_PER_READER = 10;
 /** Receipts are read this long after sending, and given up on after a day (the Push_Service keeps them a day). */
@@ -99,7 +102,7 @@ export async function sendPush(deps: PushDeps, data: Readonly<Record<string, unk
   let sent = 0;
   for (let i = 0; i < tokens.length; i += SEND_CHUNK) {
     const chunk = tokens.slice(i, i + SEND_CHUNK);
-    const messages: PushMessage[] = chunk.map((t) => ({ to: t.token, ...note }));
+    const messages: PushMessage[] = chunk.map((t) => ({ to: t.token, ...note, channelId: PUSH_CHANNEL_ID }));
     const tickets = await deps.push.send(messages);
     const ok: { id: string; token: string; sentAt: number }[] = [];
     const gone: string[] = [];

@@ -14,6 +14,9 @@ export interface PushMessage {
   readonly title: string;
   readonly body: string;
   readonly data: PushTarget;
+  /** The Android channel the app makes for these (`default`, "Friends, races and clubs"); without one
+   *  Firebase files the notification under "Miscellaneous" (found on a device). */
+  readonly channelId: string;
 }
 
 export type PushTicket = { readonly status: 'ok'; readonly id: string } | { readonly status: 'error'; readonly error?: string };

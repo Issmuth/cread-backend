@@ -85,6 +85,8 @@ describe('Sending (Requirements 29.2, 26.2)', () => {
     expect(await send({ reader: id.ada, kind: 'nudge', from: id.bo })).toEqual({ sent: 2 });
     expect(push.sent.map((m) => m.to).sort()).toEqual([phone(1), phone(2)]);
     expect(push.sent[0]).toMatchObject({
+      // the app's own Android channel, not Firebase's "Miscellaneous" (device review)
+      channelId: 'default',
       title: 'Cread',
       body: expect.stringMatching(/ nudged you\.$/),
       data: { screen: 'inbox', params: {} },
@@ -175,7 +177,7 @@ describe('Expo client (Requirement 29.3)', () => {
       return new Response(JSON.stringify(answers.shift()), { status: 200 });
     }) as typeof fetch;
     const expo = expoPushService('secret', fake);
-    const message = { to: phone(1), title: 'T', body: 'B', data: { screen: 'inbox', params: {} } };
+    const message = { to: phone(1), title: 'T', body: 'B', data: { screen: 'inbox', params: {} }, channelId: 'default' };
     expect(await expo.send([message, { ...message, to: phone(2) }])).toEqual([
       { status: 'ok', id: 't1' },
       { status: 'error', error: NOT_REGISTERED },
