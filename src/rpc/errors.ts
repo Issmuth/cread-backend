@@ -28,8 +28,18 @@ export function errorBody(code: RepoErrorCode, message: string, path?: string): 
 /** PostgreSQL's codes for a transaction that lost a race and can be retried. */
 const RETRYABLE_SQL_STATES = new Set(['40001', '40P01']);
 
+/**
+ * True for a deadlock or serialization failure, found on the error or along its `cause` chain: Drizzle
+ * throws a `DrizzleQueryError` whose `cause` is the driver's error carrying the SQL state, so checking
+ * only the outer error let real deadlocks through as 500s (found on a device: markFinished racing
+ * savePosition on the book's last page).
+ */
 export function isRetryableConflict(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
-  const code = (error as { code?: unknown }).code;
-  return typeof code === 'string' && RETRYABLE_SQL_STATES.has(code);
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && typeof current === 'object' && current !== null; depth += 1) {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === 'string' && RETRYABLE_SQL_STATES.has(code)) return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
 }
