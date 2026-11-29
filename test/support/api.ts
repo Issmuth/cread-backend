@@ -69,7 +69,7 @@ export interface TestApi {
 export const TEST_CDN = 'https://cdn.test';
 export const TEST_CDN_KEY = 'k'.repeat(32);
 
-export function testApi(test: TestDb): TestApi {
+export function testApi(test: TestDb, options: { readonly lockDemo?: boolean } = {}): TestApi {
   const clock = pinnedClock(DEMO_NOW);
   const mail = recordingSender();
   const redis = testRedis();
@@ -95,7 +95,13 @@ export function testApi(test: TestDb): TestApi {
     log,
     authenticate: sessionReader(auth, test.db),
     limiter,
-    services: createServices({ auth, limiter, texts: vendoredBookTexts, places: cachedPlaceSearch(venueSearch, () => clock.now()) }),
+    services: createServices({
+      auth,
+      limiter,
+      texts: vendoredBookTexts,
+      places: cachedPlaceSearch(venueSearch, () => clock.now()),
+      ...(options.lockDemo === undefined ? {} : { lockDemo: options.lockDemo }),
+    }),
     events: { publish: async (readers, areas) => void published.push({ readers, areas }) },
     jobs: { enqueue: async (job) => void enqueued.push(job) },
     allowedCores: [TEST_CORE],

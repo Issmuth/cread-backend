@@ -10,6 +10,7 @@
  * Ported from the Reference_Implementation (`vendor/cread/src/data/mock/repos/auth.ts`) for the
  * argument checks and answers.
  */
+import { isDemoEmail } from './demo';
 import type { Repositories } from '@core/data/repositories';
 import type { AccountDeletionSummary, AccountEmail, AccountUpdate, AuthProvider, ReaderId, Session } from '@core/domain';
 import { MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@core/engines/authForm';
@@ -54,13 +55,16 @@ function authCode(error: unknown): string | undefined {
 export interface AuthServiceDeps {
   readonly auth: Auth;
   readonly limiter: RateLimiter;
+  /** Staging's shared demo account keeps its email and password and is never deleted (decision I83). */
+  readonly lockDemo?: boolean;
 }
 
 export function authService(deps: AuthServiceDeps): OutsideTransaction<'auth'> {
   return outsideTransaction((ctx) => createAuthRepo(deps, ctx));
 }
 
-function createAuthRepo({ auth, limiter }: AuthServiceDeps, ctx: PlainContext): Repositories['auth'] {
+function createAuthRepo({ auth, limiter, lockDemo = false }: AuthServiceDeps, ctx: PlainContext): Repositories['auth'] {
+  const locked = (email: string) => lockDemo && isDemoEmail(email);
   const { db } = ctx;
   const bearer = (): Headers => new Headers({ authorization: ctx.request.header('authorization') ?? '' });
 
@@ -179,6 +183,9 @@ function createAuthRepo({ auth, limiter }: AuthServiceDeps, ctx: PlainContext): 
       const email = checkEmail(update.email);
       if (update.newPassword !== undefined) checkPassword(update.newPassword);
       const account = await me();
+      // the shared demo keeps its email and password, so every visitor can sign in (decision I83)
+      if (locked(account.email) && (update.newPassword !== undefined || !isDemoEmail(email)))
+        throw new RepoError('conflict', 'The demo account keeps its email and password');
       // nothing changes without the password the account has now (UI review)
       try {
         await auth.api.verifyPassword({ body: { password: update.currentPassword }, headers: bearer() });
@@ -242,6 +249,7 @@ function createAuthRepo({ auth, limiter }: AuthServiceDeps, ctx: PlainContext): 
 
     async deleteAccount(): Promise<void> {
       const account = await me();
+      if (locked(account.email)) throw new RepoError('conflict', 'The demo account cannot be deleted');
       const at = ctx.clock.now();
       // the reader leaves every list now (Requirement 7.4) and every session ends at once (7.3);
       // the Worker deletes the rows within 30 days

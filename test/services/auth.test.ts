@@ -139,3 +139,25 @@ describe('AuthRepo over the RPC_Routes (Requirements 6.1, 6.2, 7.2, 7.3)', () =>
     expect((await api.rpc('auth', 'logIn', ['ada@example.com', 'correct horse'])).status).toBe(400);
   });
 });
+
+describe('The shared demo account (launch task 3.6, decision I83)', () => {
+  it('on Staging cannot be deleted or given another email or password, but plays like any account', async () => {
+    const staging = testApi(test, { lockDemo: true });
+    const demo = await staging.signUp('corvid@mail.example');
+    const code = async (method: string, args: unknown[]) => {
+      const res = await staging.rpc('auth', method, args, { token: demo });
+      return res.body.ok ? 'ok' : res.body.error.code;
+    };
+    expect(await code('deleteAccount', [])).toBe('conflict');
+    expect(await code('updateAccount', [{ email: 'mine@example.com', currentPassword: 'correct horse' }])).toBe('conflict');
+    expect(
+      await code('updateAccount', [{ email: 'corvid@mail.example', currentPassword: 'correct horse', newPassword: 'another one' }]),
+    ).toBe('conflict');
+    expect(
+      (await staging.rpc('profile', 'saveCard', [{ name: 'Judge', face: { kind: 'colour', colour: 'moss' } }], { token: demo })).status,
+    ).toBe(200);
+    expect((await staging.rpc('auth', 'logIn', ['corvid@mail.example', 'correct horse'])).status).toBe(200);
+    // elsewhere it is an ordinary account
+    expect((await api.rpc('auth', 'deleteAccount', [], { token: demo })).body).toEqual({ ok: true });
+  });
+});

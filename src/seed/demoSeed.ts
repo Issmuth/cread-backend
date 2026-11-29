@@ -9,6 +9,7 @@
  * kudos counts become kudos from other readers. What the server derives (race standings, quests, seal
  * progress, profile totals) is derived from these rows, as for any reader.
  */
+import { DEMO_EMAIL } from '../services/demo';
 import type {
   AccountSettings,
   ClubDue,
@@ -69,7 +70,7 @@ import { fromWall, localDay } from '../services/zone';
 
 /** The account the Prototype signs in as (UI Requirement 76.7). */
 export const DEMO_ACCOUNT = {
-  email: 'corvid@mail.example',
+  email: DEMO_EMAIL,
   password: 'ravenquill9',
   name: 'corvid_reads',
   readerNo: 4217,

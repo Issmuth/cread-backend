@@ -35,6 +35,8 @@ export interface ServiceDeps {
   readonly limiter: RateLimiter;
   readonly texts: BookTextLoader;
   readonly places: PlaceSearch;
+  /** Staging only: the shared demo account is locked (decision I83). */
+  readonly lockDemo?: boolean;
 }
 
 export function createServices(deps: ServiceDeps): ServiceRegistry {
