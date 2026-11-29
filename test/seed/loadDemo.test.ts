@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { count, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { authUsers, readers } from '../../src/db/schema';
+import { authUsers, checkpoints, readers } from '../../src/db/schema';
 import { DEMO_ACCOUNT, type DemoGraph } from '../../src/seed/demoSeed';
 import { loadDemoSeed } from '../../src/seed/loadDemo';
 import { memoryObjectStore } from '../../src/storage/objectStore';
@@ -27,6 +27,7 @@ afterAll(async () => {
 });
 
 const readerCount = async () => (await test.db.select({ n: count() }).from(readers))[0]?.n;
+const automaticCount = async () => (await test.db.select({ n: count() }).from(checkpoints).where(eq(checkpoints.automatic, true)))[0]?.n;
 
 describe('Loading the Demo_Seed into Staging (Requirement 37.1)', () => {
   it('needs the catalogue first, and is never run in production', async () => {
@@ -41,8 +42,12 @@ describe('Loading the Demo_Seed into Staging (Requirement 37.1)', () => {
       { db: test.db, store: memoryObjectStore(), cdnBase: 'https://cdn.test', now: () => GRAPH.demoInstant },
       { appRoot: APP },
     );
+    const imported = await automaticCount();
+    expect(imported).toBeGreaterThan(0);
     await loadDemoSeed(test.db, api.auth, GRAPH, options);
     const loaded = await readerCount();
+    // the books' own Checkpoints survive the load (the cascade from races and readers once emptied them)
+    expect(await automaticCount()).toBe(imported);
     expect(loaded).toBeGreaterThan(10);
     const [corvid] = await test.db.select({ email: authUsers.email }).from(authUsers);
     expect(corvid?.email).toBe(DEMO_ACCOUNT.email);
@@ -53,6 +58,7 @@ describe('Loading the Demo_Seed into Staging (Requirement 37.1)', () => {
     await test.db.update(readers).set({ name: 'Changed' }).where(eq(readers.id, GRAPH.userId));
     await loadDemoSeed(test.db, api.auth, GRAPH, { ...options, reset: true });
     expect(await readerCount()).toBe(loaded);
+    expect(await automaticCount()).toBe(imported);
     const [me] = await test.db.select({ name: readers.name }).from(readers).where(eq(readers.id, GRAPH.userId));
     expect(me?.name).toBe(DEMO_ACCOUNT.name);
   }, 300_000);

@@ -7,7 +7,7 @@ import { count, eq, sql } from 'drizzle-orm';
 
 import type { Auth } from '../auth/auth';
 import type { Db } from '../db/client';
-import { books, readers } from '../db/schema';
+import { books, checkpoints, readers } from '../db/schema';
 import { seedDemo, type DemoGraph, type SeededIds } from './demoSeed';
 
 /** The tables the Ingest_Tool fills; a reset keeps them. */
@@ -44,7 +44,12 @@ export async function clearReaders(db: Db, firstHuntWeek: string): Promise<void>
   await db.transaction(async (tx) => {
     await tx.execute(sql`delete from checkpoint_answers`);
     await tx.execute(sql`delete from checkpoints where automatic = false`);
+    // `checkpoints` has foreign keys to `races` and `readers`, so the cascade below empties it too: the
+    // books' own Checkpoints are kept aside and put back, or a reset after an import leaves none (found
+    // on a device: no book had a checkpoint, and an ingest of unchanged books does not rewrite them)
+    const automatic = await tx.select().from(checkpoints).where(eq(checkpoints.automatic, true));
     if (tables.length > 0) await tx.execute(sql.raw(`truncate ${tables.map((t) => `"${t}"`).join(', ')} restart identity cascade`));
+    for (let i = 0; i < automatic.length; i += 500) await tx.insert(checkpoints).values(automatic.slice(i, i + 500)).onConflictDoNothing();
     await tx.execute(sql`delete from hunts where week <> ${firstHuntWeek}`);
   });
 }
