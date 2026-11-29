@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { count, eq } from 'drizzle-orm';
+import { and, count, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { authUsers, checkpoints, readers } from '../../src/db/schema';
+import { authUsers, checkpointAnswers, checkpoints, readers } from '../../src/db/schema';
 import { DEMO_ACCOUNT, type DemoGraph } from '../../src/seed/demoSeed';
 import { loadDemoSeed } from '../../src/seed/loadDemo';
 import { memoryObjectStore } from '../../src/storage/objectStore';
@@ -48,6 +48,14 @@ describe('Loading the Demo_Seed into Staging (Requirement 37.1)', () => {
     const loaded = await readerCount();
     // the books' own Checkpoints survive the load (the cascade from races and readers once emptied them)
     expect(await automaticCount()).toBe(imported);
+    // a rival is seeded past the checkpoints before their page, so races do not stall them at the first
+    const irisPassed = await test.db
+      .select({ page: checkpoints.page })
+      .from(checkpointAnswers)
+      .innerJoin(checkpoints, eq(checkpoints.id, checkpointAnswers.checkpoint))
+      .where(and(eq(checkpointAnswers.reader, 'iris'), eq(checkpoints.bookId, 'crime'), eq(checkpoints.automatic, true)));
+    expect(irisPassed.length).toBeGreaterThan(0);
+    expect(Math.max(...irisPassed.map((c) => c.page))).toBeLessThanOrEqual(158);
     expect(loaded).toBeGreaterThan(10);
     const [corvid] = await test.db.select({ email: authUsers.email }).from(authUsers);
     expect(corvid?.email).toBe(DEMO_ACCOUNT.email);

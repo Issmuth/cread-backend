@@ -26,7 +26,7 @@ import type {
   CoverRef,
 } from '@core/domain';
 import { addDays } from '@core/engines/calendarDay';
-import { eq } from 'drizzle-orm';
+import { and, eq, lte } from 'drizzle-orm';
 
 import type { Auth } from '../auth/auth';
 import type { Db } from '../db/client';
@@ -478,6 +478,30 @@ export async function seedDemo(db: Db, auth: Auth, graph: DemoGraph): Promise<Se
       .insert(checkpointAnswers)
       .values({ checkpoint: a.id, reader: me, passedAt: a.right ? a.at : null, misses: a.right ? 0 : 1 })
       .onConflictDoNothing();
+  }
+  // The graph holds only the User's answers, but a race counts a reader's pages only past the checkpoints
+  // they passed: a rival seeded at page 158 has passed the book's own questions up to it, or every rival
+  // stood still at the first one and the User led every race (found on a device)
+  for (const r of graph.races) {
+    if (r.state === 'waiting') continue;
+    for (const x of r.readers) {
+      if (x.reader.id === me) continue;
+      const [state] = await db
+        .select({ furthest: readingStates.furthestPage })
+        .from(readingStates)
+        .where(and(eq(readingStates.reader, x.reader.id), eq(readingStates.bookId, r.bookId)));
+      if (state === undefined) continue;
+      const passed = await db
+        .select({ id: checkpoints.id })
+        .from(checkpoints)
+        .where(and(eq(checkpoints.bookId, r.bookId), eq(checkpoints.automatic, true), lte(checkpoints.page, state.furthest)));
+      for (const c of passed) {
+        await db
+          .insert(checkpointAnswers)
+          .values({ checkpoint: c.id, reader: x.reader.id, passedAt: now, misses: 0 })
+          .onConflictDoNothing();
+      }
+    }
   }
 
   // notes, a club note filed under its author's club for the book
