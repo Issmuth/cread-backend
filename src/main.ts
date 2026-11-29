@@ -1,6 +1,6 @@
 /**
  * The one entry point of the image (Requirements 1.4, 34.1): runs the Cread_API or the Worker by
- * `ROLE`, or by the first argument (`node dist/main.js api`), which the npm scripts use so they run
+ * `ROLE` (`api`, `worker`, or `all` for both in one process), or by the first argument (`node dist/main.js api`), which the npm scripts use so they run
  * the same on Windows and Linux.
  */
 import './tz';
@@ -19,13 +19,15 @@ const log = createLogger(config);
 
 process.on('unhandledRejection', (reason) => log.error({ err: reason }, 'unhandled rejection'));
 
-if (config.ROLE === 'api') {
-  startServer(config, log).catch((error: unknown) => {
-    log.fatal({ err: error }, 'api failed to start');
-    process.exit(1);
-  });
-} else
-  startWorker(config, log).catch((error: unknown) => {
-    log.fatal({ err: error }, 'worker failed to start');
-    process.exit(1);
-  });
+const fail = (what: string) => (error: unknown) => {
+  log.fatal({ err: error }, `${what} failed to start`);
+  process.exit(1);
+};
+
+if (config.ROLE === 'api') startServer(config, log).catch(fail('api'));
+else if (config.ROLE === 'worker') startWorker(config, log).catch(fail('worker'));
+// both in one process: the API migrates the Database first, then the Worker starts on it
+else
+  startServer(config, log)
+    .then(() => startWorker(config, log))
+    .catch(fail('api and worker'));

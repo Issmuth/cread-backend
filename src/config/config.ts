@@ -22,7 +22,8 @@ const list = z
   .pipe(z.array(nonEmpty).min(1));
 
 const schema = z.object({
-  ROLE: z.enum(['api', 'worker']),
+  // `all` runs the API and the Worker in one process, for a Host's single free service (decision I79)
+  ROLE: z.enum(['api', 'worker', 'all']),
   ENVIRONMENT: z.enum(['development', 'staging', 'production']),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   PUBLIC_BASE_URL: url,

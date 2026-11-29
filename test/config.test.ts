@@ -41,6 +41,11 @@ describe('loadConfig (Requirement 3)', () => {
     expect(Object.isFrozen(config)).toBe(true);
   });
 
+  it('takes the API, the Worker, or both in one process, and nothing else (decision I79)', () => {
+    for (const role of ['api', 'worker', 'all']) expect(loadConfig({ ...ENV, ROLE: role }).ROLE).toBe(role);
+    expect(errorOf({ ...ENV, ROLE: 'both' }).variables).toEqual(['ROLE']);
+  });
+
   it('names every missing variable', () => {
     const { DATABASE_URL: _db, RESEND_API_KEY: _resend, ...rest } = ENV;
     expect(errorOf(rest).variables).toEqual(expect.arrayContaining(['DATABASE_URL', 'RESEND_API_KEY']));

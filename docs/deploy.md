@@ -1,8 +1,8 @@
 # Deploying the Cread_API
 
 One image runs as two services (Requirement 34): the **API** (`ROLE=api`, a public HTTPS web service)
-and the **Worker** (`ROLE=worker`, a background service with no port). Both use Render's PostgreSQL and Key
-Value (Redis-compatible) and Cloudflare R2 for objects. The deployment needs only a container image,
+and the **Worker** (`ROLE=worker`, a background service with no port). While there are no readers they run as one
+process (`ROLE=all`) on Render's free plan; they use PostgreSQL, Redis and Cloudflare R2 for objects. The deployment needs only a container image,
 environment variables, a public HTTPS port, the Health_Endpoints and outbound connections, so it runs
 unchanged on any Host that offers those.
 
@@ -46,57 +46,43 @@ buckets and domains, from the same image (Requirement 34.4).
 
 ## Render (the Host)
 
-Render runs the API as a web service and the Worker as a background worker, from the repository's
-`Dockerfile`, with Render Postgres 16 and Render Key Value (Valkey) beside them (decision I76). Every
-service goes in one region, **Frankfurt**, so they reach each other on Render's private network.
-`render.yaml` describes Staging; Production is a copy with its own names, plans and values.
+The API and the Worker run from the repository's `Dockerfile` on Render (decision I76), with Redis on
+Render Key Value (Valkey) and, while there are no readers, the Database on Neon (decision I79). Every
+Render service goes in **Frankfurt**.
 
-### What it costs
+### Now: the free setup
 
-Render's free tier does not fit either environment: free web services sleep after 15 minutes, there is
-no free background worker, free Postgres is deleted after 30 days, and free Key Value keeps nothing over
-a restart. The smallest paid plans, per environment:
+`render.yaml` describes it, at $0 a month:
 
-| Service                    | Plan                                  | Price a month |
-| -------------------------- | ------------------------------------- | ------------- |
-| API (web service)          | `0.5c-512mb`                          | $7            |
-| Worker (background worker) | `0.5c-512mb`                          | $7            |
-| Postgres 16                | `0.1c-256mb`                          | $6            |
-| Key Value                  | `256mb`, persistence on, `noeviction` | $10           |
+| Part                                     | Where                                            | Plan                 | Limits                                                                                                                                                |
+| ---------------------------------------- | ------------------------------------------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API and Worker, one process (`ROLE=all`) | Render web service                               | `free`               | Sleeps after 15 minutes without requests and takes about a minute to wake; timed jobs catch up when it does; WebSocket connections end when it sleeps |
+| Redis                                    | Render Key Value                                 | `free`, `noeviction` | 25 MB, nothing kept over a restart; the schedules are registered again at start                                                                       |
+| Database                                 | [Neon](https://neon.com/docs/introduction/plans) | Free                 | 1 GB, 100 compute-hours a month, pauses after 5 idle minutes                                                                                          |
 
-Prices from [Render's pricing page](https://render.com/pricing), read 28 Nov 2026. Production grows the
-Postgres plan first (connections and memory), then a second API instance if the load test asks for it
-(decision I75).
+Backups are off on this setup (they need `R2_BACKUPS_BUCKET` and `BACKUP_PUBLIC_KEY`), and the smoke load
+test means little on a free instance.
 
-### Setting up an environment
-
-1. **Access.** Connect GitHub to the Render workspace with access to this repository **and** the app
+1. **Neon.** Create a project in the EU (Frankfurt) region with PostgreSQL 16. From **Connect**, copy the
+   **direct** connection string, not the pooled one (its host has no `-pooler`): the migrations hold a
+   session lock. Keep `sslmode=require` in it.
+2. **Access.** Connect GitHub to the Render workspace with access to this repository **and** the app
    repository `vendor/cread` points to: the image build needs the submodule.
-2. **Blueprint.** **New > Blueprint**, pick this repository; Render reads `render.yaml` and creates
-   `cread-staging-db`, `cread-staging-redis`, `cread-staging-api` and `cread-staging-worker`, with the
-   shared group `cread-staging-shared` (which generates `AUTH_SECRET` and `CDN_SIGNING_KEY`).
-3. **Values.** Render asks for every `sync: false` value: `REDIS_URL` (the Key Value's **Connect >
-   Internal** URL, the same on both services), `PUBLIC_BASE_URL`, `CDN_BASE_URL`, the R2 token,
-   Resend, Google sign-in and `ALLOWED_CORE_COMMITS`. Production also sets `R2_BACKUPS_BUCKET` and
-   `BACKUP_PUBLIC_KEY`.
-4. **Health and port.** The API's health check is `/healthz`; Render sets `PORT` and the API reads it.
-   A deploy that does not turn healthy within 15 minutes is cancelled, and the old one keeps serving.
-5. **Domain.** On the API, **Settings > Custom Domains**, add `api.staging.example.com`, set the DNS
-   record Render shows, remove any `AAAA` record, and **Verify**. Render issues and renews the
-   certificate and redirects HTTP to HTTPS; the API sends HSTS as well (decision I73).
-6. **Logs.** The services write JSON to stdout. Render keeps logs for a limited time by plan, so add a
-   **Log Stream** to a store that keeps 30 days (Requirement 39.3).
-7. **First start.** The API applies pending Migrations at start-up under a lock (Requirement 33.5).
-   Then, from a machine with the repository and the book sources, import the catalogue over the
-   database's **External** URL:
+3. **Blueprint.** **New > Blueprint**, pick this repository. Render creates `cread-staging` and
+   `cread-staging-redis`, generates `AUTH_SECRET` and `CDN_SIGNING_KEY`, and asks for the `sync: false`
+   values: `DATABASE_URL` (Neon), `REDIS_URL` (the Key Value's **Connect > Internal** URL),
+   `PUBLIC_BASE_URL`, `CDN_BASE_URL`, the R2 token, Resend, Google sign-in and `ALLOWED_CORE_COMMITS`.
+4. **Health and port.** The health check is `/healthz`; Render sets `PORT` and the API reads it.
+5. **Domain.** On the service, **Settings > Custom Domains**, add `api.staging.example.com`, set the DNS
+   record Render shows, remove any `AAAA` record, and **Verify**. Render issues the certificate.
+6. **First start.** The service migrates at start-up. Then, from a machine with the repository and the
+   book sources, import the catalogue with the Neon connection string:
 
    ```sh
    DATABASE_URL=… R2_ENDPOINT=… R2_ACCESS_KEY_ID=… R2_SECRET_ACCESS_KEY=… R2_BOOKS_BUCKET=cread-staging-books    CDN_BASE_URL=https://cdn.staging.example.com npm run ingest -- --all
    ```
 
-   Narrow the database's IP allow list to your own address afterwards (`render.yaml` opens it for this).
-
-8. **Staging only.** Load the sample people and pin the clock at the Demo_Date (decision I72):
+7. **Staging only.** Load the sample people and pin the clock at the Demo_Date (decision I72):
 
    ```sh
    ENVIRONMENT=staging DATABASE_URL=… AUTH_SECRET=… PUBLIC_BASE_URL=https://api.staging.example.com    npm run seed:demo -- --reset --load-readers=50
@@ -104,9 +90,26 @@ Postgres plan first (connections and memory), then a second API instance if the 
    curl -X POST https://api.staging.example.com/dev/clock -H "authorization: Bearer $TOKEN"      -H 'content-type: application/json' -d '{"at": 1807598460000}'
    ```
 
-9. **Check.** `GET /version` shows the service version and the Shared_Core commit; `/readyz` answers
-   `{"ok":true}`; the app built with `EXPO_PUBLIC_BACKEND=http` and `EXPO_PUBLIC_API_URL` set to the API
-   signs in.
+   `AUTH_SECRET` is the value Render generated (the service's **Environment** page).
+
+8. **Check.** `GET /version` shows the version and the Shared_Core commit, `/readyz` answers
+   `{"ok":true}` (after a wake-up, give it a minute), and an app built with `EXPO_PUBLIC_BACKEND=http`
+   and `EXPO_PUBLIC_API_URL` set to the service signs in.
+
+### Later: when readers arrive
+
+Nothing in the code changes; `render.yaml` grows:
+
+| Step            | Change                                                                                               | Price a month |
+| --------------- | ---------------------------------------------------------------------------------------------------- | ------------- |
+| Always on       | The web service to `0.5c-512mb`: no sleeping, so jobs and live updates never pause                   | $7            |
+| Separate Worker | `ROLE=api` on the web service, a `worker` service with `ROLE=worker` on `0.5c-512mb`                 | $7            |
+| Lasting Redis   | Key Value `256mb`, persistence `journal-snapshot`                                                    | $10           |
+| Database        | Render Postgres 16 `0.1c-256mb` and up, or Neon's paid plan; move with `pg_dump` (end of this guide) | from $6       |
+| Backups         | `R2_BACKUPS_BUCKET` and `BACKUP_PUBLIC_KEY` (required once `ENVIRONMENT=production`)                 | R2 storage    |
+
+Then run the smoke load test against it (`docs/runbook.md`), add a second API instance if one misses the
+budget, and keep logs for 30 days with a Render **Log Stream** (Requirement 39.3).
 
 ### If Render does not fetch the submodule
 
@@ -134,7 +137,7 @@ The API and the Worker refuse to start, naming each bad variable, when one is mi
 
 | Variable                                                  | Required   | What it is                                                           |
 | --------------------------------------------------------- | ---------- | -------------------------------------------------------------------- |
-| `ROLE`                                                    | yes        | `api` or `worker`                                                    |
+| `ROLE`                                                    | yes        | `api`, `worker`, or `all` for both in one process (decision I79)     |
 | `ENVIRONMENT`                                             | yes        | `production`, `staging` or `development`                             |
 | `PORT`                                                    | no         | The API's port; Render sets it                                       |
 | `PUBLIC_BASE_URL`                                         | yes        | `https://api.example.com`, used in emailed links                     |

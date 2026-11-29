@@ -43,7 +43,8 @@ export async function startWorker(config: Config, log: Logger): Promise<void> {
   const stopClockSync = devClock === null ? () => undefined : await syncDevClock(devClock, publisher);
 
   const reporter = errorReporterOf(config, () => clock.now(), log);
-  process.on('unhandledRejection', (reason) => reporter.report(reason, { where: 'unhandledRejection' }));
+  // with ROLE=all the API's reporter already hears these
+  if (config.ROLE !== 'all') process.on('unhandledRejection', (reason) => reporter.report(reason, { where: 'unhandledRejection' }));
   const queue = bullJobQueue(connection);
   const push = expoPushService(config.EXPO_ACCESS_TOKEN);
   const store = r2UploadStore({
