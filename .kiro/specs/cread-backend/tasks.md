@@ -296,7 +296,7 @@ Notes for every task:
     - **Property 17: Deletion leaves no trace**
     - **Validates: Requirements 7.3, 7.4**
 
-- [ ] 16. App integration (in `../cread`)
+- [x] 16. App integration (in `../cread`)
   - [x] 16.1 Switch the registry
     - `EXPO_PUBLIC_BACKEND=http|mock`; the Mock_Backend stays the default for development and the Screen_Gallery
     - _Requirements: 36.2_
@@ -317,7 +317,7 @@ Notes for every task:
     - Face photos, own-book covers and paper-book photos
     - _Requirements: 36.7, 27.1_
 
-  - [ ] 16.6 Add empty states
+  - [x] 16.6 Add empty states
     - Once Open question 5 is settled, add the designed empty states to every screen whose data can be empty; keep the production build on the mock until then
     - _Requirements: 36.8_
 
