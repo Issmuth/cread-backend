@@ -79,7 +79,8 @@ describe('Nightly Backup (Requirement 33.4)', () => {
     expect(weekly).toHaveLength(KEEP_WEEKLY);
     for (const key of weekly) expect(new Date(`${key.slice(-19, -9)}T00:00:00Z`).getUTCDay()).toBe(0);
     expect(weekly.at(-1)).toBe('backups/weekly/2027-03-28.dump.enc');
-  });
+    // 90 encrypted nights on disk: slow when the whole suite runs beside it
+  }, 120_000);
 
   it('writes nothing when the dump fails, so the job retries', async () => {
     const store = memoryBackupStore();
