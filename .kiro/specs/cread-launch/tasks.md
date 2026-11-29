@@ -35,7 +35,7 @@ Owners: **[you]** needs your accounts, money, content or judgement; **[me]** is 
     - Create `Issmuth/cread-backend` (private is fine) in the same account as the app, so the submodule's relative URL `../cread` resolves; I push `main` once it exists
   - [ ] 1.2 Push the app's integration branch **[me]**
     - Push `feat/backend-integration`, so the commit the backend pins is on GitHub for Render's build
-  - [ ] 1.3 Commit the EAS project link **[me]**
+  - [x] 1.3 Commit the EAS project link **[me]**
     - The `app.json` changes your `eas init` made (`extra.eas.projectId`, `owner: cread-app`)
   - [ ]* 1.4 Merge the integration branch into `main` through a pull request **[both]**
   - [ ]* 1.5 CI in both repositories: the gate on every push, and an image build with the submodule **[me]**
@@ -65,14 +65,17 @@ Owners: **[you]** needs your accounts, money, content or judgement; **[me]** is 
     - `eas.json` with a `preview` profile: `EXPO_PUBLIC_BACKEND=http`, `EXPO_PUBLIC_API_URL` set to Staging, `EXPO_PUBLIC_CORE_COMMIT` from the build's commit, an installable APK
   - [ ] 3.5 Credits
     - An "About and credits" row in Settings: Project Gutenberg, Wiktionary (CC BY-SA), the fonts' and Phosphor's licences, the app's version; the dictionary's licence asks for this
-  - [ ]* 3.6 Place search on Geoapify, and "Add a place by hand" (backend 10.6, the places half); the Prototype's venues serve until then
-  - [ ]* 3.7 Reader-written hunt clues (decision I78), after you decide its three rules; the curated hunt serves until then
-  - [ ]* 3.8 Native Google sign-in
-  - [ ]* 3.9 Remote push turned on (`enableRemoteNotifications`, `google-services.json`, the channel); local reminders work without it
-  - [ ]* 3.10 The "Update Cread" prompt on `426`
-  - [ ]* 3.11 `https` invite links that open the app or the Play listing
-  - [ ]* 3.12 A moderation review command
-  - [ ]* 3.13 Drawn empty-state scenes in place of the engraved icons
+  - [ ] 3.6 "Explore the demo" on the sign-in screens
+    - A button on the Welcome and Log_In screens that signs straight into the shared demo account (`corvid@mail.example`), shown only in builds whose profile sets the demo credentials; judges can still sign up with their own account
+    - The server refuses deleting the demo account or changing its email or password, so one judge cannot lock the others out; `npm run seed:demo -- --reset` puts the demo story back
+  - [ ]* 3.7 Place search on Geoapify, and "Add a place by hand" (backend 10.6, the places half); the Prototype's venues serve until then
+  - [ ]* 3.8 Reader-written hunt clues (decision I78), after you decide its three rules; the curated hunt serves until then
+  - [ ]* 3.9 Native Google sign-in
+  - [ ]* 3.10 Remote push turned on (`enableRemoteNotifications`, `google-services.json`, the channel); local reminders work without it
+  - [ ]* 3.11 The "Update Cread" prompt on `426`
+  - [ ]* 3.12 `https` invite links that open the app or the Play listing
+  - [ ]* 3.13 A moderation review command
+  - [ ]* 3.14 Drawn empty-state scenes in place of the engraved icons
 
 - [ ] 4. Staging live **[both]**
   - [ ] 4.1 Deploy from the Blueprint
@@ -121,7 +124,7 @@ Owners: **[you]** needs your accounts, money, content or judgement; **[me]** is 
 | Day | Me | You |
 | --- | --- | --- |
 | Sun 29 Nov | 1.2, 1.3, 3.1, 3.2 | 1.1, 2.1 to 2.4 |
-| Mon 30 Nov | 3.3 to 3.5; help with 4.1 to 4.3 | 4.1, 4.4 |
+| Mon 30 Nov | 3.3 to 3.6; help with 4.1 to 4.3 | 4.1, 4.4 |
 | Tue 1 Dec | 5.1, the 5.2 checklist, fixes and a new APK | 5.2 on your phone |
 | Wed 2 Dec | the last fixes, 6.1, 6.3 | 6.2, the submission |
 
@@ -129,5 +132,4 @@ Owners: **[you]** needs your accounts, money, content or judgement; **[me]** is 
 
 | Decision | Needed for | Default |
 | --- | --- | --- |
-| May I commit the `eas init` changes | 1.3 | Yes |
-| Keep the demo account as the judges' entry | 6.1 | Yes, with sign-up open too |
+| The demo for judges | 3.6 | Settled 29 Nov: a shared demo account behind an "Explore the demo" button, sign-up open too |
