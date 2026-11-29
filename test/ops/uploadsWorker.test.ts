@@ -12,7 +12,10 @@ const bucket: UploadsBucket = {
   get: async (key) =>
     key === objectKey ? { body: new Blob(['jpeg bytes']).stream(), httpMetadata: { contentType: 'image/jpeg' }, httpEtag: '"e1"' } : null,
 };
-const env = { UPLOADS: bucket, CDN_SIGNING_KEY: KEY };
+const books: UploadsBucket = {
+  get: async (key) => (key === 'books/crime/h1/text.json' ? { body: new Blob(['{"id":"crime"}']).stream(), httpMetadata: { contentType: 'application/json' } } : null),
+};
+const env = { UPLOADS: bucket, BOOKS: books, CDN_SIGNING_KEY: KEY };
 
 describe('Uploads CDN edge (Requirement 27.3, decision I74)', () => {
   it('serves exactly what the API signs, until the link expires', async () => {
@@ -44,5 +47,15 @@ describe('Uploads CDN edge (Requirement 27.3, decision I74)', () => {
 
   it('answers 404 for a signed key that holds nothing', async () => {
     expect((await handle(new Request(signer.url('uploads/r-1/gone.jpg', NOW)), env, NOW)).status).toBe(404);
+  });
+  it('serves the books bucket without a signature, cached for good, from the same address (decision I81)', async () => {
+    const res = await handle(new Request('https://cread-cdn.example.workers.dev/books/crime/h1/text.json'), env, NOW);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('{"id":"crime"}');
+    expect(res.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect((await handle(new Request('https://cread-cdn.example.workers.dev/books/crime/h2/text.json'), env, NOW)).status).toBe(404);
+    // a picture still needs its signature, and without a books bucket the path is refused
+    expect((await handle(new Request(`https://cread-cdn.example.workers.dev/${objectKey}`), env, NOW)).status).toBe(403);
+    expect((await handle(new Request('https://x.workers.dev/books/crime/h1/text.json'), { UPLOADS: bucket, CDN_SIGNING_KEY: KEY }, NOW)).status).toBe(403);
   });
 });

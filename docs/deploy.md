@@ -23,24 +23,28 @@ buckets and domains, from the same image (Requirement 34.4).
 
 ## Cloudflare
 
-1. **Buckets.** Make three R2 buckets per environment: `cread-books` (public, read through the CDN),
-   `cread-uploads` (private) and `cread-backups` (private). Make an R2 API token with object read and
-   write on the three; it gives `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and the account endpoint
-   `R2_ENDPOINT` (`https://<account>.r2.cloudflarestorage.com`).
-2. **Books on the CDN.** Connect `cread-books` to the custom domain `cdn.example.com`. Book_Version files
-   are written with `Cache-Control: public, max-age=31536000, immutable` (Requirement 11.1).
-3. **Uploads at the edge.** The API signs picture URLs on the same domain, under `/uploads/`
-   (decision I64). Deploy the edge Worker that checks those signatures and reads the private bucket:
+The CDN is one Cloudflare Worker (`tools/cdn/uploadsWorker.ts`, decision I81): it serves the books
+bucket under `/books/` with immutable caching and signed pictures under `/uploads/`, both through R2
+bindings, so neither bucket is public and no domain is needed; its `workers.dev` address is
+`CDN_BASE_URL`.
+
+1. **Buckets.** Make the R2 buckets of the environment, all private: `cread-staging-books` and
+   `cread-staging-uploads` for Staging (`cread-books`, `cread-uploads` and `cread-backups` for
+   production). Make an R2 API token with object read and write on them; it gives `R2_ACCESS_KEY_ID`,
+   `R2_SECRET_ACCESS_KEY` and the account endpoint `R2_ENDPOINT` (`https://<account>.r2.cloudflarestorage.com`).
+2. **The Worker.** From `tools/cdn`, logged in with `npx wrangler login`:
 
    ```sh
-   cd tools/cdn
-   # set the routes and bucket names in wrangler.toml to yours first
-   npx wrangler secret put CDN_SIGNING_KEY --env production   # the API's CDN_SIGNING_KEY
-   npx wrangler deploy --env production
+   npx wrangler deploy --env staging
+   npx wrangler secret put CDN_SIGNING_KEY --env staging   # the same value as the API's CDN_SIGNING_KEY
    ```
 
-   Check it: an unsigned `https://cdn.example.com/uploads/anything` answers 403.
+   Wrangler prints the address, `https://cread-cdn-staging.<your subdomain>.workers.dev`: that is
+   `CDN_BASE_URL` for the API and for `npm run ingest`. Check it: an unsigned
+   `…/uploads/anything` answers 403, and after the ingest a `…/books/<id>/<hash>/text.json` answers 200.
 
+3. **A domain, later.** Add a route for `cdn.example.com/*` in `wrangler.toml`'s production block, and
+   set `CDN_BASE_URL` to it; Book_Version URLs are written at ingest, so ingest again after a change.
 4. **Lifecycle (optional).** Export_Bundles under `exports/` in the uploads bucket are deleted by the
    Worker after 7 days. An R2 lifecycle rule deleting `exports/` after 8 days is a safety net.
 

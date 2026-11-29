@@ -1,11 +1,16 @@
 /**
- * The uploads CDN's edge (Requirement 27.3; decisions I64, I74): a Cloudflare Worker in front of the private
- * `uploads` bucket. It serves `/{key}?exp={seconds}&sig={base64url}` only when `sig` is the HMAC-SHA256 of
- * `/{key}:{exp}` under `CDN_SIGNING_KEY` and `exp` has not passed, exactly as the API's `cdnUploadSigner`
- * signs. Anything else is a 403, and a missing object a 404; nothing in the bucket is listed.
+ * The CDN's edge (Requirements 11.1, 27.3; decisions I64, I74, I81): a Cloudflare Worker that is the
+ * whole `CDN_BASE_URL`, so the CDN needs no domain of its own (its free `workers.dev` address will do).
  *
- * Deploy it with Wrangler (see `docs/deploy.md`): an R2 binding `UPLOADS` to the private bucket and the
- * secret `CDN_SIGNING_KEY`, on the uploads CDN's domain.
+ * - `/books/…` comes from the public books bucket (`BOOKS`) with immutable caching: Book_Version files
+ *   never change under their content-hashed keys.
+ * - `/uploads/{key}?exp={seconds}&sig={base64url}` comes from the private uploads bucket (`UPLOADS`) only
+ *   when `sig` is the HMAC-SHA256 of `/{key}:{exp}` under `CDN_SIGNING_KEY` and `exp` has not passed,
+ *   exactly as the API's `cdnUploadSigner` signs.
+ * - Anything else is a 403, and a missing object a 404; nothing in either bucket is listed.
+ *
+ * Deploy it with Wrangler (see `docs/deploy.md`): R2 bindings `BOOKS` and `UPLOADS` and the secret
+ * `CDN_SIGNING_KEY`, on `workers.dev` or on the CDN's own domain.
  */
 
 /** The R2 binding's surface the Worker uses. */
@@ -14,6 +19,8 @@ export interface UploadsBucket {
 }
 
 export interface Env {
+  /** The public books bucket; without it, `/books/…` is not served here (a domain on the bucket serves it). */
+  readonly BOOKS?: UploadsBucket;
   readonly UPLOADS: UploadsBucket;
   readonly CDN_SIGNING_KEY: string;
 }
@@ -47,6 +54,13 @@ export async function signatureHolds(url: URL, signingKey: string, nowMs: number
 export async function handle(request: Request, env: Env, nowMs: number): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
   const url = new URL(request.url);
+  if (url.pathname.startsWith('/books/') && env.BOOKS !== undefined) {
+    const book = await env.BOOKS.get(decodeURIComponent(url.pathname.slice(1)));
+    if (book === null) return new Response('Not found', { status: 404 });
+    const headers = new Headers({ 'cache-control': 'public, max-age=31536000, immutable', 'content-type': book.httpMetadata?.contentType ?? 'application/octet-stream' });
+    if (book.httpEtag !== undefined) headers.set('etag', book.httpEtag);
+    return new Response(request.method === 'HEAD' ? null : book.body, { headers });
+  }
   if (!url.pathname.startsWith('/uploads/') || !(await signatureHolds(url, env.CDN_SIGNING_KEY, nowMs)))
     return new Response('Forbidden', { status: 403 });
   const object = await env.UPLOADS.get(decodeURIComponent(url.pathname.slice(1)));
