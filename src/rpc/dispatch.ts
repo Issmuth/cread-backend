@@ -116,12 +116,19 @@ class Refusal extends Error {
 /** The largest request body an RPC_Route reads. */
 export const MAX_BODY_BYTES = 256 * 1024;
 
+/** The reply header carrying the server's clock, an instant in ms. */
+export const NOW_HEADER = 'x-cread-now';
+
 export function mountRpc(app: Hono, deps: DispatchDeps): void {
   app.use(
     '/rpc/*',
     bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json(errorBody('invalid_input', 'The request body is too large'), 413) }),
   );
   app.post('/rpc/:repo/:method', async (c) => {
+    // the server's now on every reply, so the app's screens read the same clock as its data: Staging's
+    // pinned Demo_Date, or real time anywhere else (found on a device: the app said "November seal" and
+    // "1 min ago" over April 2027 data)
+    c.header(NOW_HEADER, String(deps.clock.now()));
     try {
       return await dispatch(c, deps);
     } catch (error) {
