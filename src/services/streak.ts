@@ -19,7 +19,7 @@ import { loadStreakState, saveStreakState } from '../db/queries/streak';
 import { cohortMembers, cohorts, readers, streaks } from '../db/schema';
 import { RepoError } from '../rpc/errors';
 import type { ServiceContext } from './context';
-import { closeReaderDay } from '../rules/dayClose';
+import { closeReaderDay, lightTodayIfMet } from '../rules/dayClose';
 import { requireReader } from './profile';
 import { toWall } from './zone';
 
@@ -34,6 +34,7 @@ export function streakService(ctx: ServiceContext): Repositories['streak'] {
       const me = requireReader(ctx);
       const closed = await closeReaderDay(q, me, ctx.clock.now(), ctx.zone);
       if (closed.autoFrozen) ctx.events.invalidate([me], ['streak']);
+      if (await lightTodayIfMet(q, me, ctx.clock.now(), ctx.zone, ctx.dailyGoal)) ctx.events.invalidate([me], ['profile', 'quest', 'seal']);
       return computeStreak(await loadStreakState(q, me), wallNow());
     },
 

@@ -15,6 +15,7 @@ import { friendService } from './friend';
 import { friendIds } from '../db/queries/social';
 import { loadStreakState, type Executor } from '../db/queries/streak';
 import { checkpointAnswers, pageLog, readers, savedWords, shelfEntries } from '../db/schema';
+import { lightTodayIfMet } from '../rules/dayClose';
 import { releaseUpload } from './uploads';
 import type { ServiceContext } from './context';
 import { localDay, toWall } from './zone';
@@ -110,6 +111,7 @@ export function profileService(ctx: ServiceContext): Repositories['profile'] {
       const me = requireReader(ctx);
       const now = ctx.clock.now();
       const today = localDay(now, ctx.zone);
+      await lightTodayIfMet(ctx.tx, me, now, ctx.zone, ctx.dailyGoal);
       const [card, league, streak, friends, finished, pages, checkpoints, due] = await Promise.all([
         readerCard(ctx.tx, me),
         leagueStanding(ctx.tx, me, now, ctx.zone),

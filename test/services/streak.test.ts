@@ -1,11 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { cohortMembers, cohorts, streakDays, streaks } from '../../src/db/schema';
+import { cohortMembers, cohorts, pageLog, streakDays, streaks } from '../../src/db/schema';
 import { closeReaderDay } from '../../src/services/streak';
 import { testApi, type TestApi } from '../support/api';
 import { DEMO_NOW, DEMO_ZONE } from '../support/context';
 import { openTestDb, truncateAll, type TestDb } from '../support/db';
+import { insertBook } from '../support/fixtures';
 
 let test: TestDb;
 let api: TestApi;
@@ -123,5 +124,39 @@ describe('closing the reader’s day (Requirement 13.3)', () => {
     expect(await days()).toEqual(['2027-04-11:lit', '2027-04-12:frozen']);
     // in UTC the same instant is still 12 April: nothing more to close
     expect(await closeReaderDay(test.db, me, late, 'UTC')).toEqual({ closedThrough: null, autoFrozen: false });
+  });
+});
+
+describe('lighting today with the goal of the call (Requirements 13.1, 28.1)', () => {
+  beforeEach(async () => {
+    await insertBook(test, 'oz', { pages: 100 });
+  });
+  const goal = (n: number) => ({ token, headers: { 'x-daily-goal': String(n) } });
+  const streakWith = async (n: number) => {
+    const res = await api.rpc<{ litToday: boolean; current: number }>('streak', 'getStreak', [], goal(n));
+    if (!res.body.ok) throw new Error(JSON.stringify(res.body));
+    return res.body.value;
+  };
+  const turn = (page: number, n: number) => api.rpc('reading', 'recordPageTurn', ['oz', page], goal(n));
+
+  it('lights a day of enough pages once the goal is lowered to them, without another page turn', async () => {
+    for (let p = 1; p <= 16; p++) await turn(p, 20);
+    expect(await streakWith(20)).toMatchObject({ litToday: false, current: 0 });
+    expect(await streakWith(10)).toMatchObject({ litToday: true, current: 1 });
+    expect(await days()).toEqual(['2027-04-13:lit']);
+    // a raised goal never unlights it
+    expect(await streakWith(40)).toMatchObject({ litToday: true, current: 1 });
+  });
+
+  it('shows the lit day on the profile too', async () => {
+    await test.db.insert(pageLog).values({ reader: me, day: '2027-04-13', bookId: 'oz', pages: 12 });
+    const res = await api.rpc<{ streak: number }>('profile', 'getMyProfile', [], goal(10));
+    expect(res.body.ok && res.body.value.streak).toBe(1);
+  });
+
+  it('leaves a day below the goal unlit', async () => {
+    await test.db.insert(pageLog).values({ reader: me, day: '2027-04-13', bookId: 'oz', pages: 9 });
+    expect(await streakWith(10)).toMatchObject({ litToday: false, current: 0 });
+    expect(await days()).toEqual([]);
   });
 });
