@@ -17,7 +17,7 @@ import type { EventPublisher } from '../rpc/dispatch';
 import { closeReaderDay } from '../rules/dayClose';
 import { lapseExchange } from '../rules/exchange';
 import { settleRace } from '../rules/raceClose';
-import { closeWeekBatch, dueWeekEnds } from '../rules/weekClose';
+import { closeWeek, dueWeekEnds } from '../rules/weekClose';
 import type { JobRequest } from '../services/context';
 import { cleanupUploads } from '../services/uploads';
 import { localDay, toWall } from '../services/zone';
@@ -82,15 +82,13 @@ const dayClose: Sweep = async (deps, now) => {
   return closed;
 };
 
-/** Closes every ended week, and the weeks the re-formed cohorts have already ended too after a long gap. */
+/** Closes every ended week of the global ranking, each in its own transaction. */
 const weekClose: Sweep = async (deps, now) => {
   let closed = 0;
-  for (let due = await dueWeekEnds(deps.db, now); due.length > 0; due = await dueWeekEnds(deps.db, now)) {
-    for (const at of due) {
-      const report = await deps.db.transaction((tx) => closeWeekBatch(tx, at));
-      closed += report.closedCohorts;
-      if (report.members.length > 0) await deps.events.publish(report.members, ['league', 'inbox', 'profile']);
-    }
+  for (const at of await dueWeekEnds(deps.db, now)) {
+    const report = await deps.db.transaction((tx) => closeWeek(tx, at, now));
+    closed += 1;
+    if (report.members.length > 0) await deps.events.publish(report.members, ['league', 'inbox', 'profile']);
   }
   return closed;
 };

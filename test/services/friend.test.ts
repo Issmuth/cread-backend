@@ -11,7 +11,9 @@ import {
   readingStates,
   shelfEntries,
   streakDays,
+  weeklyXp,
 } from '../../src/db/schema';
+import { weekEndAfter } from '../../src/rules/weekClose';
 import { testApi, TEST_BASE, type TestApi } from '../support/api';
 import { DEMO_NOW } from '../support/context';
 import { openTestDb, truncateAll, type TestDb } from '../support/db';
@@ -119,11 +121,17 @@ describe('friends and profiles (UI 55.1, 61.1)', () => {
       { reader: id.ada ?? '', bookId: 'crime', shelf: 'reading', position: 0, addedAt: DEMO_NOW },
       { reader: id.bo ?? '', bookId: 'crime', shelf: 'upNext', variant: 'day', position: 0, addedAt: DEMO_NOW },
     ]);
+    // Bo's place this week: second to a reader with more XP
+    const weekEnd = weekEndAfter(DEMO_NOW);
+    await test.db.insert(weeklyXp).values([
+      { reader: id.ada ?? '', weekEnd, xp: 90, reachedAt: DEMO_NOW },
+      { reader: id.bo ?? '', weekEnd, xp: 40, reachedAt: DEMO_NOW },
+    ]);
     const profile = await ok<Record<string, unknown>>('ada', 'profile', [id.bo]);
     expect(profile).toMatchObject({
       reader: { id: id.bo },
       stamps: [
-        { kind: 'league', league: 'paper' },
+        { kind: 'league', rank: 2 },
         { kind: 'streak', days: 1 },
         { kind: 'friendStreak', days: 1 },
       ],

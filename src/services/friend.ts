@@ -32,7 +32,8 @@ import { currentStreak, friendStreak } from '@core/engines/streak';
 import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 
 import { addInboxItem } from '../db/queries/inbox';
-import { leagueView } from '../db/queries/league';
+import { leagueView, weeklyRank } from '../db/queries/league';
+import { weekEndAfter } from '../rules/weekClose';
 import { LIST_CAPS } from '../db/queries/page';
 import { readerSummaries } from '../db/queries/readers';
 import { readSettings } from '../db/queries/settings';
@@ -44,7 +45,6 @@ import {
   books,
   clubMembers,
   clubs,
-  cohortMembers,
   friendRequests,
   friendships,
   inboxItems,
@@ -60,6 +60,7 @@ import {
   sealsPressed,
   shelfEntries,
   swapRequests,
+  weeklyXp,
 } from '../db/schema';
 import { RepoError } from '../rpc/errors';
 import { callOffSwapsBetween } from '../rules/chat';
@@ -87,9 +88,12 @@ async function visibleReader(q: Executor, me: ReaderId, id: ReaderId): Promise<R
   return summary;
 }
 
-/** The reader's weekly league XP, 0 outside a cohort. */
-async function weeklyXp(q: Executor, reader: ReaderId): Promise<number> {
-  const [row] = await q.select({ xp: cohortMembers.xp }).from(cohortMembers).where(eq(cohortMembers.reader, reader));
+/** The reader's XP this week, 0 before they earn any. */
+async function weeklyXpOf(q: Executor, reader: ReaderId, now: number): Promise<number> {
+  const [row] = await q
+    .select({ xp: weeklyXp.xp })
+    .from(weeklyXp)
+    .where(and(eq(weeklyXp.reader, reader), eq(weeklyXp.weekEnd, weekEndAfter(now))));
   return row?.xp ?? 0;
 }
 
@@ -135,7 +139,7 @@ export function friendService(ctx: ServiceContext): Repositories['friend'] {
       id: r.id,
       from,
       at: r.at,
-      xp: await weeklyXp(q, r.from),
+      xp: await weeklyXpOf(q, r.from, ctx.clock.now()),
       ...(friendOf !== undefined ? { friendOf } : {}),
       ...(r.state !== 'open' ? { answer: r.state } : {}),
     };
@@ -215,9 +219,10 @@ export function friendService(ctx: ServiceContext): Repositories['friend'] {
       const theirs = await loadStreakState(q, readerId);
       const streak = currentStreak(theirs.lit, theirs.frozen, today());
       const together = friendStreak(await loadStreakState(q, me), theirs, wall);
-      const league = await leagueView(q, readerId, ctx.clock.now(), ctx.zone);
+      // their place in this week's ranking, once they have XP this week
+      const rank = await weeklyRank(q, readerId, ctx.clock.now());
       const stamps: ReaderStamp[] = [
-        { kind: 'league', league: league.name },
+        ...(rank !== null ? [{ kind: 'league' as const, rank }] : []),
         ...(streak > 0 ? [{ kind: 'streak' as const, days: streak }] : []),
         ...(together > 0 ? [{ kind: 'friendStreak' as const, days: together }] : []),
       ];
@@ -358,8 +363,8 @@ export function friendService(ctx: ServiceContext): Repositories['friend'] {
         .orderBy(asc(clubs.name), asc(clubMembers.reader));
       for (const m of mates)
         if (!skip(m.reader) && !picked.has(m.reader)) picked.set(m.reader, { kind: 'club', clubId: m.clubId, clubName: m.clubName });
-      // then the top of the reader's league
-      const league = await leagueView(q, me, ctx.clock.now(), ctx.zone);
+      // then the top of this week's ranking and the readers around the reader
+      const league = await leagueView(q, me, ctx.clock.now());
       for (const row of league.rows)
         if (!skip(row.reader.id) && !picked.has(row.reader.id)) picked.set(row.reader.id, { kind: 'league', rank: row.rank });
       const chosen = [...picked].slice(0, SUGGESTIONS);
@@ -379,7 +384,7 @@ export function friendService(ctx: ServiceContext): Repositories['friend'] {
       const out: ReaderSuggestion[] = [];
       for (const [id, reason] of chosen) {
         const reader = people.get(id);
-        if (reader !== undefined) out.push({ reader, reason, xp: await weeklyXp(q, id), requested: asked.has(id) });
+        if (reader !== undefined) out.push({ reader, reason, xp: await weeklyXpOf(q, id, ctx.clock.now()), requested: asked.has(id) });
       }
       return out;
     },

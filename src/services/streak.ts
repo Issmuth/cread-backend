@@ -13,10 +13,11 @@
 import type { Repositories } from '@core/data/repositories';
 import type { FreezePurchase, ReaderId, StreakInfo } from '@core/domain';
 import { buyFreeze, computeStreak, FREEZE_COST_XP, friendStreak, spendFreeze } from '@core/engines/streak';
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 import { loadStreakState, saveStreakState } from '../db/queries/streak';
-import { cohortMembers, cohorts, readers, streaks } from '../db/schema';
+import { readers, streaks } from '../db/schema';
+import { addWeeklyXp } from '../rules/weekClose';
 import { RepoError } from '../rpc/errors';
 import type { ServiceContext } from './context';
 import { closeReaderDay, lightTodayIfMet } from '../rules/dayClose';
@@ -63,15 +64,7 @@ export function streakService(ctx: ServiceContext): Repositories['streak'] {
         throw new RepoError('limit_reached', result.reason === 'store_full' ? 'The store is full' : 'The XP_Balance is below 200');
       await saveStreakState(q, me, before, result.state);
       // XP is one currency: the week's league XP pays too (UI review)
-      await q
-        .update(cohortMembers)
-        .set({ xp: sql`greatest(0, ${cohortMembers.xp} - ${FREEZE_COST_XP})` })
-        .where(
-          and(
-            eq(cohortMembers.reader, me),
-            sql`${cohortMembers.cohort} in (select ${cohorts.id} from ${cohorts} where ${gt(cohorts.weekEndsAt, ctx.clock.now())})`,
-          ),
-        );
+      await addWeeklyXp(q, me, -FREEZE_COST_XP, ctx.clock.now());
       ctx.events.invalidate([me], ['streak', 'league', 'profile']);
       return { freezes: result.state.freezes, xpBalance: result.state.xpBalance };
     },

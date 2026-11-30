@@ -18,7 +18,7 @@ describe('Database schema (design, Data Models)', () => {
       'reading_states',
       'page_log',
       'streaks',
-      'cohorts',
+      'weekly_xp',
       'races',
       'checkpoints',
       'notes',

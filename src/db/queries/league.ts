@@ -1,64 +1,123 @@
 /**
- * A reader's view of their league cohort (Requirements 14.2, 14.4; UI 27.1, 49.4, 49.5), shared by the
- * league and profile services: rows ranked by weekly XP, equal XP in seat order. A reader who turned
- * "Appear in the league" off is left out of other readers' lists, and ranks are counted over the rows
- * shown (decision I50). A reader not yet placed stands first of one in the first league (decision I26).
+ * A reader's view of this week's global ranking (Requirements 14.2, 14.4; UI 27.1, 49.5), shared by the
+ * league, profile and friend services. Ranks are every reader's true place by weekly XP (`RANKING_ORDER`);
+ * the Leaderboard gets the top ten, the two readers either side of the reader, and the reader's friends.
+ * A reader who turned "Appear in the league" off keeps their place but their row is not sent to others
+ * (decision I50, revised for one global league). A reader with no XP this week stands last, after
+ * everyone ranked, and counts in the size.
  */
 import type { Instant, League, LeagueRow, LeagueStanding, ReaderId } from '@core/domain';
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 
-import { FIRST_LEAGUE, weekEndAfter } from '../../rules/weekClose';
-import { cohortMembers, cohorts, leagueResults, readers, settings } from '../schema';
+import { weekEndAfter } from '../../rules/weekClose';
+import { leagueResults, settings } from '../schema';
 import { readerSummaries } from './readers';
 import { friendIds } from './social';
 import type { Executor } from './streak';
 
-export { FIRST_LEAGUE };
+/** The ranks always shown. */
+export const LEAGUE_TOP = 10;
+/** Readers shown either side of the reader. */
+export const LEAGUE_AROUND = 2;
 
-export async function leagueView(q: Executor, reader: ReaderId, now: Instant, zone: string): Promise<League> {
-  const [mine] = await q
-    .select({ cohort: cohorts.id, league: cohorts.league, weekEndsAt: cohorts.weekEndsAt })
-    .from(cohortMembers)
-    .innerJoin(cohorts, eq(cohorts.id, cohortMembers.cohort))
-    .where(eq(cohortMembers.reader, reader));
+interface Ranked {
+  readonly reader: ReaderId;
+  readonly xp: number;
+  readonly rank: number;
+}
+
+/** The week's ranked readers who match `where` (a SQL condition on `reader` and `rank`), with their places. */
+async function rankedWhere(q: Executor, weekEnd: number, where: ReturnType<typeof sql>): Promise<Ranked[]> {
+  const { rows } = (await q.execute(sql`
+    select reader, xp, rank from (
+      select w.reader, w.xp, row_number() over (order by w.xp desc, w.reached_at asc, w.reader asc) as rank
+      from weekly_xp w join readers r on r.id = w.reader
+      where w.week_end = ${weekEnd} and w.xp > 0 and r.deleted_at is null
+    ) ranked
+    where ${where}
+    order by rank`)) as unknown as { rows: { reader: string; xp: number | string; rank: number | string }[] };
+  return rows.map((r) => ({ reader: r.reader, xp: Number(r.xp), rank: Number(r.rank) }));
+}
+
+/** The reader's place and the size of this week's ranking. */
+async function placeOf(q: Executor, reader: ReaderId, weekEnd: number): Promise<{ rank: number; size: number; xp: number }> {
+  const [mine] = await rankedWhere(q, weekEnd, sql`reader = ${reader}`);
+  const { rows } = (await q.execute(sql`
+    select count(*) as n from weekly_xp w join readers r on r.id = w.reader
+    where w.week_end = ${weekEnd} and w.xp > 0 and r.deleted_at is null`)) as unknown as { rows: { n: string | number }[] };
+  const ranked = Number(rows[0]?.n ?? 0);
+  // no XP yet this week: last, counted in
+  return mine === undefined ? { rank: ranked + 1, size: ranked + 1, xp: 0 } : { rank: mine.rank, size: ranked, xp: mine.xp };
+}
+
+export async function leagueView(q: Executor, reader: ReaderId, now: Instant): Promise<League> {
+  const weekEnd = weekEndAfter(now);
   const [last] = await q
-    .select({ rank: leagueResults.rank, from: leagueResults.from, to: leagueResults.to })
+    .select({ rank: leagueResults.rank, size: leagueResults.size })
     .from(leagueResults)
     .where(and(eq(leagueResults.reader, reader), eq(leagueResults.dismissed, false)))
     .orderBy(desc(leagueResults.weekEnd))
     .limit(1);
-  const lastWeek = last === undefined ? {} : { lastWeek: last };
-  const me = (await readerSummaries(q, [reader], reader)).get(reader);
+  const lastWeek = last === undefined ? {} : { lastWeek: { rank: last.rank, size: last.size } };
 
-  if (mine === undefined) {
-    const rows: LeagueRow[] = me === undefined ? [] : [{ rank: 1, reader: me, xp: 0, you: true, friend: false }];
-    // a reader placed in no cohort yet: the league they would join, and the week it runs to
-    return { name: last?.to ?? FIRST_LEAGUE, rows, weekEndsAt: weekEndAfter(now, zone), ...lastWeek };
-  }
-  const members = await q
-    .select({ reader: cohortMembers.reader, xp: cohortMembers.xp, privacy: settings.privacy })
-    .from(cohortMembers)
-    .innerJoin(readers, eq(readers.id, cohortMembers.reader))
-    .leftJoin(settings, eq(settings.reader, cohortMembers.reader))
-    // a reader who asked to be deleted leaves the list at once (Requirement 7.4)
-    .where(and(eq(cohortMembers.cohort, mine.cohort), isNull(readers.deletedAt)))
-    .orderBy(desc(cohortMembers.xp), asc(cohortMembers.seat), asc(cohortMembers.reader));
-  const shown = members.filter((m) => m.reader === reader || m.privacy?.appearInLeague !== false);
+  const me = await placeOf(q, reader, weekEnd);
+  const friends = await friendIds(q, reader);
+  const friendSet = new Set(friends);
+  const from = me.rank - LEAGUE_AROUND;
+  const to = me.rank + LEAGUE_AROUND;
+  const friendList =
+    friends.length > 0
+      ? sql`or reader in (${sql.join(
+          friends.map((f) => sql`${f}`),
+          sql`, `,
+        )})`
+      : sql``;
+  const shown = await rankedWhere(q, weekEnd, sql`(rank <= ${LEAGUE_TOP} or rank between ${from} and ${to} ${friendList})`);
+
+  // others who hide from the league keep their place, unseen
+  const others = shown.filter((r) => r.reader !== reader).map((r) => r.reader);
+  const hidden = new Set(
+    others.length === 0
+      ? []
+      : (
+          await q
+            .select({ reader: settings.reader, privacy: settings.privacy })
+            .from(settings)
+            .where(
+              sql`${settings.reader} in (${sql.join(
+                others.map((o) => sql`${o}`),
+                sql`, `,
+              )})`,
+            )
+        )
+          .filter((s) => s.privacy.appearInLeague === false)
+          .map((s) => s.reader),
+  );
+  const visible = shown.filter((r) => !hidden.has(r.reader));
+  if (!visible.some((r) => r.reader === reader)) visible.push({ reader, xp: me.xp, rank: me.rank });
   const people = await readerSummaries(
     q,
-    shown.map((m) => m.reader),
+    visible.map((r) => r.reader),
     reader,
   );
-  const friends = new Set(await friendIds(q, reader));
-  const rows = shown.flatMap((m): LeagueRow[] => {
-    const summary = people.get(m.reader);
-    return summary === undefined ? [] : [{ rank: 0, reader: summary, xp: m.xp, you: m.reader === reader, friend: friends.has(m.reader) }];
-  });
-  rows.forEach((row, i) => (row.rank = i + 1));
-  return { name: mine.league, rows, weekEndsAt: mine.weekEndsAt, ...lastWeek };
+  const rows = visible
+    .sort((a, b) => a.rank - b.rank)
+    .flatMap((r): LeagueRow[] => {
+      const summary = people.get(r.reader);
+      return summary === undefined
+        ? []
+        : [{ rank: r.rank, reader: summary, xp: r.xp, you: r.reader === reader, friend: friendSet.has(r.reader) }];
+    });
+  return { rows, size: me.size, weekEndsAt: weekEnd, ...lastWeek };
 }
 
-export async function leagueStanding(q: Executor, reader: ReaderId, now: Instant, zone = 'UTC'): Promise<LeagueStanding> {
-  const view = await leagueView(q, reader, now, zone);
-  return { league: view.name, rank: view.rows.find((r) => r.you)?.rank ?? 1, size: Math.max(1, view.rows.length) };
+export async function leagueStanding(q: Executor, reader: ReaderId, now: Instant): Promise<LeagueStanding> {
+  const { rank, size } = await placeOf(q, reader, weekEndAfter(now));
+  return { rank, size };
+}
+
+/** A reader's place this week, or null while they have no XP this week (a Library_Card stamp). */
+export async function weeklyRank(q: Executor, reader: ReaderId, now: Instant): Promise<number | null> {
+  const [mine] = await rankedWhere(q, weekEndAfter(now), sql`reader = ${reader}`);
+  return mine?.rank ?? null;
 }

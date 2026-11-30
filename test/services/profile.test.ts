@@ -4,14 +4,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   checkpointAnswers,
   checkpoints,
-  cohortMembers,
-  cohorts,
   friendships,
   pageLog,
   readers,
   savedWords,
   shelfEntries,
+  weeklyXp,
 } from '../../src/db/schema';
+import { weekEndAfter } from '../../src/rules/weekClose';
 import { testApi, type TestApi } from '../support/api';
 import { DEMO_NOW } from '../support/context';
 import { openTestDb, truncateAll, type TestDb } from '../support/db';
@@ -117,7 +117,7 @@ describe('ProfileRepo (Requirements 6.7, UI 22, 26.8, 61)', () => {
     expect(res.body).toMatchObject({
       ok: true,
       value: {
-        league: { league: 'paper', rank: 1, size: 1 },
+        league: { rank: 1, size: 1 },
         streak: 0,
         booksFinished: 1,
         pagesRead: 42,
@@ -153,19 +153,19 @@ describe('ProfileRepo (Requirements 6.7, UI 22, 26.8, 61)', () => {
     expect((await api.rpc('profile', 'getMyProfile', [], { token: ada })).body).toMatchObject({ value: { checkpointsPassedPct: 67 } });
   });
 
-  it('ranks the reader in their running cohort', async () => {
+  it('ranks the reader in this week’s global ranking', async () => {
     const ada = await api.signUp('ada@example.com');
     const me = await readerOf(ada);
     const b = await readerOf(await api.signUp('b@example.com'));
     const c = await readerOf(await api.signUp('c@example.com'));
-    await test.db.insert(cohorts).values({ id: 'co-1', league: 'cloth', zone: 'Africa/Addis_Ababa', weekEndsAt: DEMO_NOW + 86_400_000 });
-    await test.db.insert(cohortMembers).values([
-      { cohort: 'co-1', reader: me, xp: 40 },
-      { cohort: 'co-1', reader: b, xp: 90 },
-      { cohort: 'co-1', reader: c, xp: 10 },
+    const weekEnd = weekEndAfter(DEMO_NOW);
+    await test.db.insert(weeklyXp).values([
+      { reader: me, weekEnd, xp: 40, reachedAt: DEMO_NOW },
+      { reader: b, weekEnd, xp: 90, reachedAt: DEMO_NOW },
+      { reader: c, weekEnd, xp: 10, reachedAt: DEMO_NOW },
     ]);
     expect((await api.rpc('profile', 'getMyProfile', [], { token: ada })).body).toMatchObject({
-      value: { league: { league: 'cloth', rank: 2, size: 3 } },
+      value: { league: { rank: 2, size: 3 } },
     });
   });
 

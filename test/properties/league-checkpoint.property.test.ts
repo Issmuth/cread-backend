@@ -1,10 +1,9 @@
-import { LEAGUE_LADDER, type LeagueName } from '@core/domain';
-import { asc, eq } from 'drizzle-orm';
+import { asc } from 'drizzle-orm';
 import fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { checkpointAnswers, checkpoints, cohortMembers, cohorts, leagueResults, readers, readingStates } from '../../src/db/schema';
-import { closeWeekBatch, COHORT_SIZE } from '../../src/rules/weekClose';
+import { checkpointAnswers, checkpoints, leagueResults, rankingWeeks, readers, readingStates, weeklyXp } from '../../src/db/schema';
+import { closeWeek, weekEndAfter } from '../../src/rules/weekClose';
 import { checkpointService } from '../../src/services/checkpoint';
 import { standingIn } from '../../src/db/queries/checkpoints';
 import { vendoredBookTexts } from '../support/api';
@@ -13,7 +12,7 @@ import { openTestDb, type TestDb } from '../support/db';
 import { insertBook } from '../support/fixtures';
 
 const READERS = 70;
-const END = DEMO_NOW + 86_400_000;
+const END = weekEndAfter(DEMO_NOW);
 let test: TestDb;
 
 beforeAll(async () => {
@@ -41,58 +40,38 @@ afterAll(async () => {
   await test.close();
 });
 
-/** Cohorts closing at one instant: each with a league and members' XP. */
-const weekArb = fc.array(
-  fc.record({ league: fc.constantFrom<LeagueName>(...LEAGUE_LADDER), xp: fc.array(fc.nat(500), { minLength: 1, maxLength: COHORT_SIZE }) }),
-  { minLength: 1, maxLength: 3 },
-);
+/** A week's XP for some of the readers, and the order they reached it in. */
+const weekArb = fc.array(fc.nat(500), { minLength: 1, maxLength: READERS });
 
-describe('Property 8: Week close keeps cohorts whole and fair (Requirements 14.3, 14.5)', () => {
-  it('leaves each reader in one cohort of at most 30, moves by the rule, keeps the ladder, zeroes XP, and closes once', async () => {
+describe('Property 8: Week close ranks every reader with XP once, fairly (Requirements 14.3, 14.5; UI review)', () => {
+  it('gives ranks 1 to n by XP then who got there first, leaves out readers with none, and closes once', async () => {
     await fc.assert(
-      fc.asyncProperty(weekArb, async (week) => {
-        await test.db.delete(cohortMembers);
-        await test.db.delete(cohorts);
+      fc.asyncProperty(weekArb, async (xps) => {
         await test.db.delete(leagueResults);
-        let next = 0;
-        const before = new Map<string, { league: LeagueName; xp: number; rank: number }>();
-        for (const [c, cohort] of week.entries()) {
-          const members = cohort.xp.slice(0, READERS - next).map((xp) => ({ reader: `r-${String(next++).padStart(2, '0')}`, xp }));
-          if (members.length === 0) continue;
-          await test.db.insert(cohorts).values({ id: `c-${c}`, league: cohort.league, zone: 'Africa/Addis_Ababa', weekEndsAt: END });
-          await test.db.insert(cohortMembers).values(members.map((m, seat) => ({ cohort: `c-${c}`, reader: m.reader, xp: m.xp, seat })));
-          // ranks by XP, ties in seat order
-          [...members]
-            .map((m, seat) => ({ ...m, seat }))
-            .sort((a, b) => b.xp - a.xp || a.seat - b.seat)
-            .forEach((m, i) => before.set(m.reader, { league: cohort.league, xp: m.xp, rank: i + 1 }));
-        }
-        await closeWeekBatch(test.db, END);
+        await test.db.delete(rankingWeeks);
+        await test.db.delete(weeklyXp);
+        const rows = xps.map((xp, i) => ({
+          reader: `r-${String(i).padStart(2, '0')}`,
+          weekEnd: END,
+          xp,
+          reachedAt: DEMO_NOW + ((i * 7) % xps.length),
+        }));
+        await test.db.insert(weeklyXp).values(rows);
 
-        const members = await test.db
-          .select({ reader: cohortMembers.reader, cohort: cohortMembers.cohort, xp: cohortMembers.xp, league: cohorts.league })
-          .from(cohortMembers)
-          .innerJoin(cohorts, eq(cohorts.id, cohortMembers.cohort));
-        expect(new Set(members.map((m) => m.reader)).size).toBe(before.size);
-        expect(members).toHaveLength(before.size);
-        const sizes = new Map<string, number>();
-        for (const m of members) sizes.set(m.cohort, (sizes.get(m.cohort) ?? 0) + 1);
-        for (const size of sizes.values()) expect(size).toBeLessThanOrEqual(COHORT_SIZE);
-        for (const m of members) {
-          const was = before.get(m.reader);
-          if (was === undefined) throw new Error('a reader appeared');
-          expect(m.xp).toBe(0);
-          expect(LEAGUE_LADDER).toContain(m.league);
-          const step = LEAGUE_LADDER.indexOf(m.league) - LEAGUE_LADDER.indexOf(was.league);
-          if (step > 0) expect(was.rank <= 10 && was.xp > 0).toBe(true);
-          if (step < 0) expect(was.rank >= 26).toBe(true);
-          expect(Math.abs(step)).toBeLessThanOrEqual(1);
-        }
-        // closing the same week again changes nothing
-        const snapshot = await test.db.select().from(cohortMembers).orderBy(asc(cohortMembers.reader));
-        await closeWeekBatch(test.db, END);
-        expect(await test.db.select().from(cohortMembers).orderBy(asc(cohortMembers.reader))).toEqual(snapshot);
+        await closeWeek(test.db, END, END);
+        const results = await test.db.select().from(leagueResults).orderBy(asc(leagueResults.rank));
+        const ranked = rows
+          .filter((r) => r.xp > 0)
+          .sort((x, y) => y.xp - x.xp || x.reachedAt - y.reachedAt || x.reader.localeCompare(y.reader));
+        expect(results.map((r) => r.reader)).toEqual(ranked.map((r) => r.reader));
+        expect(results.map((r) => r.rank)).toEqual(ranked.map((_, i) => i + 1));
+        expect(results.every((r) => r.size === ranked.length)).toBe(true);
+
+        // a second closer changes nothing
+        expect((await closeWeek(test.db, END, END)).members).toHaveLength(0);
+        expect(await test.db.select().from(leagueResults).orderBy(asc(leagueResults.rank))).toEqual(results);
       }),
+      { numRuns: 25 },
     );
   }, 300_000);
 });

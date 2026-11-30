@@ -9,6 +9,7 @@
  * kudos counts become kudos from other readers. What the server derives (race standings, quests, seal
  * progress, profile totals) is derived from these rows, as for any reader.
  */
+import { weekEndAfter } from '../rules/weekClose';
 import { DEMO_EMAIL } from '../services/demo';
 import type {
   AccountSettings,
@@ -37,8 +38,6 @@ import {
   checkpoints,
   clubMembers,
   clubs,
-  cohortMembers,
-  cohorts,
   feedItems,
   feedKudos,
   friendRequests,
@@ -65,6 +64,7 @@ import {
   streakDays,
   streaks,
   swapRequests,
+  weeklyXp,
 } from '../db/schema';
 import { fromWall, localDay } from '../services/zone';
 
@@ -374,11 +374,11 @@ export async function seedDemo(db: Db, auth: Auth, graph: DemoGraph): Promise<Se
     if (fans.length > 0) await db.insert(feedKudos).values(fans.map((reader) => ({ item: f.id, reader })));
   }
 
-  // league: the cohort in the stored order, which equal XP keeps
-  await db.insert(cohorts).values({ id: 'cohort-demo', league: graph.league.name, zone, weekEndsAt: graph.league.weekEndsAt });
+  // league: this week's global ranking; earlier reaching keeps the stored order for equal XP
+  const weekEnd = weekEndAfter(now);
   await db
-    .insert(cohortMembers)
-    .values(graph.league.rows.map((r, seat) => ({ cohort: 'cohort-demo', reader: r.readerId, xp: r.xp, seat })));
+    .insert(weeklyXp)
+    .values(graph.league.rows.filter((r) => r.xp > 0).map((r, seat) => ({ reader: r.readerId, weekEnd, xp: r.xp, reachedAt: now - 1000 + seat })));
 
   // clubs and read-alongs
   const readerSet = new Set(graph.readers.map((r) => r.id));

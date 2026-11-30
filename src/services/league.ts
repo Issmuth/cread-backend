@@ -1,7 +1,8 @@
 /**
- * LeagueRepo (Requirements 14.2 to 14.4; UI Requirements 27.1, 47.5, 49.4 to 49.7), ported from the
- * Reference_Implementation (`vendor/cread/src/data/mock/repos/league.ts`). Like the mock's lazy close,
- * the first league read after the reader's week ended closes that week (the Worker closes the rest).
+ * LeagueRepo (Requirements 14.2 to 14.4; UI Requirements 27.1, 49.5): this week's global ranking, as the
+ * Reference_Implementation (`vendor/cread/src/data/mock/repos/league.ts`) serves it. Like the mock's lazy
+ * close, the first league read after a week the reader was ranked in ended closes it (the Worker closes
+ * the rest).
  */
 import type { Repositories } from '@core/data/repositories';
 import type { League, LeagueStanding } from '@core/domain';
@@ -22,11 +23,11 @@ export function leagueService(ctx: ServiceContext): Repositories['league'] {
   };
   return {
     async getStanding(): Promise<LeagueStanding> {
-      return leagueStanding(q, await current(), ctx.clock.now(), ctx.zone);
+      return leagueStanding(q, await current(), ctx.clock.now());
     },
 
     async getLeague(): Promise<League> {
-      return leagueView(q, await current(), ctx.clock.now(), ctx.zone);
+      return leagueView(q, await current(), ctx.clock.now());
     },
 
     async dismissWeekResult(): Promise<void> {

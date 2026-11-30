@@ -134,6 +134,20 @@
       "when": 1795870289460,
       "tag": "0018_daily_part_time",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796049986601,
+      "tag": "0019_league_drop_tiers",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796049997535,
+      "tag": "0020_global_weekly_ranking",
+      "breakpoints": true
     }
   ]
 }

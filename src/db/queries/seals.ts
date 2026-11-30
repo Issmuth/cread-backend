@@ -5,16 +5,13 @@
  * when its progress first reaches its target, and its date is recorded once.
  */
 import type { BookId, ISODate, ReaderId, Seal, SealBadge } from '@core/domain';
-import { LEAGUE_LADDER } from '@core/domain';
 import { currentStreak } from '@core/engines/streak';
-import { and, asc, count, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 
 import {
   checkpointAnswers,
   checkpoints,
   clubs,
-  cohortMembers,
-  cohorts,
   drawers,
   feedKudos,
   leagueResults,
@@ -156,19 +153,13 @@ export async function sealProgress(q: Executor, reader: ReaderId, today: ISODate
       .where(and(eq(raceResults.race, w.race), eq(raceResults.place, 2)));
     if (mine?.on != null && mine.on === second?.on) photo += 1;
   }
-  // the highest league reached, as a step of the ladder (Paper 1 to Gilt 4)
-  const leagues = [
-    ...(await q.select({ l: leagueResults.to }).from(leagueResults).where(eq(leagueResults.reader, reader))).map((r) => r.l),
-    ...(await q.select({ l: leagueResults.from }).from(leagueResults).where(eq(leagueResults.reader, reader))).map((r) => r.l),
-    ...(
-      await q
-        .select({ l: cohorts.league })
-        .from(cohortMembers)
-        .innerJoin(cohorts, eq(cohorts.id, cohortMembers.cohort))
-        .where(eq(cohortMembers.reader, reader))
-    ).map((r) => r.l),
-  ];
-  const highest = Math.max(0, ...leagues.map((l) => LEAGUE_LADDER.indexOf(l) + 1));
+  // Top ten: weeks finished in the top ten of the global ranking (the seal keeps its Gilt League id)
+  const topTen = n(
+    await q
+      .select({ n: count() })
+      .from(leagueResults)
+      .where(and(eq(leagueResults.reader, reader), lte(leagueResults.rank, 10))),
+  );
   const kudos =
     n(await q.select({ n: count() }).from(noteKudos).where(eq(noteKudos.reader, reader))) +
     n(await q.select({ n: count() }).from(feedKudos).where(eq(feedKudos.reader, reader)));
@@ -188,7 +179,7 @@ export async function sealProgress(q: Executor, reader: ReaderId, today: ISODate
     [SEAL.racesWon3]: won.length,
     [SEAL.ghostRacer]: won.filter((w) => w.ghost && w.joinedOn !== null && w.startedOn !== null && w.joinedOn > w.startedOn).length,
     [SEAL.photoFinish]: photo,
-    [SEAL.giltLeague]: highest,
+    [SEAL.giltLeague]: topTen,
     [SEAL.clubFounder]: n(await q.select({ n: count() }).from(clubs).where(eq(clubs.founder, reader))),
     [SEAL.firstNote]: n(await q.select({ n: count() }).from(notes).where(eq(notes.author, reader))),
     [SEAL.kindReader]: kudos,

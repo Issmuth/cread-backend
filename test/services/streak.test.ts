@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { cohortMembers, cohorts, pageLog, streakDays, streaks } from '../../src/db/schema';
+import { pageLog, streakDays, streaks, weeklyXp } from '../../src/db/schema';
+import { weekEndAfter } from '../../src/rules/weekClose';
 import { closeReaderDay } from '../../src/services/streak';
 import { testApi, type TestApi } from '../support/api';
 import { DEMO_NOW, DEMO_ZONE } from '../support/context';
@@ -77,10 +78,9 @@ describe('StreakRepo (Requirements 13.1, 13.2, 13.4)', () => {
 
   it('sells a Freeze for 200 XP from the balance and the week’s league XP', async () => {
     await seed(me, [], [], { freezes: 0, xpBalance: 250 });
-    await test.db.insert(cohorts).values({ id: 'co-1', league: 'cloth', zone: DEMO_ZONE, weekEndsAt: DEMO_NOW + 86_400_000 });
-    await test.db.insert(cohortMembers).values({ cohort: 'co-1', reader: me, xp: 150 });
+    await test.db.insert(weeklyXp).values({ reader: me, weekEnd: weekEndAfter(DEMO_NOW), xp: 150, reachedAt: DEMO_NOW });
     expect(await call('buyFreeze')).toEqual({ freezes: 1, xpBalance: 50 });
-    expect((await test.db.select({ xp: cohortMembers.xp }).from(cohortMembers))[0]?.xp).toBe(0);
+    expect((await test.db.select({ xp: weeklyXp.xp }).from(weeklyXp))[0]?.xp).toBe(0);
     expect((await api.rpc('streak', 'buyFreeze', [], { token })).body).toMatchObject({
       error: { code: 'limit_reached', message: 'The XP_Balance is below 200' },
     });
