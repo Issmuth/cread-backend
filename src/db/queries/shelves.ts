@@ -59,6 +59,8 @@ export async function putOnReading(q: Executor, reader: ReaderId, bookId: BookId
     .set({ borrowedOn: sql`coalesce(${readingStates.borrowedOn}, ${today})` })
     .where(and(eq(readingStates.reader, reader), eq(readingStates.bookId, bookId)));
   await moveToFrontOfReading(q, reader, bookId, now, true);
+  // a book started is no longer waiting: it leaves Up next, day and night (UI review, 30 Nov)
+  await removeFromUpNext(q, reader, bookId);
 }
 
 /** Moves a book already on Reading to its front (the shelf is most recently read first, UI 27.6). */

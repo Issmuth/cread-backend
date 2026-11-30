@@ -57,6 +57,15 @@ describe('ShelfRepo (Requirements 12.1; UI 25.7, 27.6, 33.4, 45.9)', () => {
     expect((await shelf<{ upNext: string[] }>('getLibrary', ['night'])).upNext).toEqual(['oz']);
   });
 
+  it('takes a book off Up next, by day and by night, when it is started (UI review, 30 Nov)', async () => {
+    await shelf('addToUpNext', ['emma']);
+    await shelf('addToUpNext', ['oz']);
+    const started = await shelf<{ reading: string[]; upNext: string[] }>('addToReading', ['emma']);
+    expect(started.reading).toEqual(['emma']);
+    expect(started.upNext).toEqual(['oz']);
+    expect((await shelf<{ upNext: string[] }>('getLibrary', ['night'])).upNext).toEqual(['oz']);
+  });
+
   it('moves a finished book from Reading to the end of Finished, dated today (UI 45.9)', async () => {
     await shelf('addToReading', ['crime']);
     await shelf('markFinished', ['dracula']);
