@@ -93,6 +93,26 @@ describe('page turns (Requirements 12.2, 12.3)', () => {
     expect((await api.rpc('reading', 'recordPageTurn', ['nope', 1], { token })).status).toBe(404);
   });
 
+  it('counts a turn kept offline on the day it was read, within the last 7 days (UI review)', async () => {
+    const day = 86_400_000;
+    // read offline last night, sent this morning: yesterday gets the pages and is lit
+    const after = await call<{ lastTurnAt: number }>('recordPageTurn', ['oz', 20, DEMO_NOW - day], { headers: { 'x-daily-goal': '10' } });
+    expect(after.lastTurnAt).toBe(DEMO_NOW - day);
+    // a time in the future counts now; one older than 7 days counts 7 days back
+    await call('recordPageTurn', ['oz', 21, DEMO_NOW + day]);
+    await call('recordPageTurn', ['oz', 22, DEMO_NOW - 30 * day]);
+    await call('recordPageTurn', ['oz', 23]);
+    expect(await pages()).toEqual(
+      expect.arrayContaining([
+        ['2027-04-12', 'oz', 20],
+        ['2027-04-13', 'oz', 2],
+        ['2027-04-06', 'oz', 1],
+      ]),
+    );
+    const lit = await test.db.select({ day: streakDays.day }).from(streakDays).where(eq(streakDays.reader, me));
+    expect(lit.map((d) => d.day)).toEqual(['2027-04-12']);
+  });
+
   it('logs pages on the reader’s Local_Day (Requirement 8.3)', async () => {
     // 22:30 UTC on 13 April is 01:30 on 14 April in Addis Ababa
     api.clock.set(Date.UTC(2027, 3, 13, 22, 30));

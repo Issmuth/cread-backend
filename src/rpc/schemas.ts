@@ -86,7 +86,8 @@ export const SCHEMAS = {
     markFinished: z.tuple([id]),
   },
   reading: {
-    recordPageTurn: z.tuple([id, page]),
+    // a turn kept offline carries when it was read (UI review: reading offline)
+    recordPageTurn: z.tuple([id, page, z.number().int().min(0).optional()]),
     savePosition: z.tuple([id, z.number().int().min(0).max(50_000_000)]),
     getState: z.tuple([id]),
     listStates: z.tuple([]),

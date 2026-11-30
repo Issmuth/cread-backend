@@ -14,12 +14,14 @@ import type {
   DailyPart,
   DailyQuestKind,
   FinishedSummary,
+  Instant,
   ReaderId,
   ReaderPosition,
   ReadingState,
   TodaySummary,
 } from '@core/domain';
 import { daysBetween } from '@core/engines/calendarDay';
+import { turnMoment } from '@core/engines/offlineReading';
 import { currentStreak, recordPagesRead } from '@core/engines/streak';
 import { and, asc, desc, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 
@@ -117,14 +119,16 @@ export function readingService(ctx: ServiceContext): Repositories['reading'] {
   const today = () => localDay(ctx.clock.now(), ctx.zone);
 
   return {
-    async recordPageTurn(bookId: BookId, canonicalPage: number): Promise<ReadingState> {
+    async recordPageTurn(bookId: BookId, canonicalPage: number, readAt?: Instant): Promise<ReadingState> {
       const me = requireReader(ctx);
       const book = await requireBook(q, bookId);
       if (!Number.isInteger(canonicalPage) || canonicalPage < 1 || canonicalPage > book.pages) {
         throw new RepoError('invalid_input', `Page ${canonicalPage} is outside "${bookId}"`);
       }
       const now = ctx.clock.now();
-      const day = today();
+      // a turn kept on the phone while offline counts on the day it was read, within the last 7 days
+      const at = turnMoment(readAt, now);
+      const day = localDay(at, ctx.zone);
       await ensureReadingState(q, me, bookId);
       // the row is locked for the call, so two phones turning at once never both count a page
       const [locked] = await q
@@ -137,7 +141,7 @@ export function readingService(ctx: ServiceContext): Repositories['reading'] {
         const pace = await readingPace(q, me, day);
         await q
           .update(readingStates)
-          .set({ furthestPage: canonicalPage, lastTurnAt: now })
+          .set({ furthestPage: canonicalPage, lastTurnAt: at })
           .where(and(eq(readingStates.reader, me), eq(readingStates.bookId, bookId)));
         await q
           .insert(pageLog)
@@ -153,15 +157,15 @@ export function readingService(ctx: ServiceContext): Repositories['reading'] {
         // pages earn league XP and the XP_Balance (Requirement 14.1, decision I46)
         await addXp(q, me, added * XP_PER_PAGE, 'pages', now, ctx.zone);
         const before = await loadStreakState(q, me);
-        const after = recordPagesRead(before, await pagesOn(q, me, day), ctx.dailyGoal, toWall(now, ctx.zone));
+        const after = recordPagesRead(before, await pagesOn(q, me, day), ctx.dailyGoal, toWall(at, ctx.zone));
         await saveStreakState(q, me, before, after);
         // parts finished and streak milestones go to friends' feeds (Requirement 20.2)
         const wrote = await writeTurnEvents(q, me, {
           bookId,
           before: locked?.furthest ?? 0,
           after: canonicalPage,
-          streakBefore: currentStreak(before.lit, before.frozen, day),
-          streakAfter: currentStreak(after.lit, after.frozen, day),
+          streakBefore: currentStreak(before.lit, before.frozen, today()),
+          streakAfter: currentStreak(after.lit, after.frozen, today()),
           at: now,
           day,
         });
