@@ -1,3 +1,4 @@
+import { APIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -80,6 +81,28 @@ describe('AuthRepo over the RPC_Routes (Requirements 6.1, 6.2, 7.2, 7.3)', () =>
   it('answers unavailable for Google while its credentials are not set', async () => {
     const res = await api.rpc('auth', 'signInWithProvider', ['google', 'signUp'], { headers: { 'x-provider-token': 'eyJ.fake.token' } });
     expect(res.status).toBe(503);
+  });
+
+  it('tells "Log in" with Google apart: no account, or a password account with that email', async () => {
+    const signInSocial = api.auth.api.signInSocial;
+    const seen: unknown[] = [];
+    const refuse = (message: string) => (input: { body: unknown }) => {
+      seen.push(input.body);
+      return Promise.reject(APIError.from('UNAUTHORIZED', { message, code: 'OAUTH_LINK_ERROR' }));
+    };
+    const headers = { 'x-provider-token': 'eyJ.fake.token' };
+    try {
+      (api.auth.api as { signInSocial: unknown }).signInSocial = refuse('signup disabled');
+      const unknown = await api.rpc('auth', 'signInWithProvider', ['google', 'logIn'], { headers });
+      expect(unknown.body).toMatchObject({ error: { code: 'not_found' } });
+      (api.auth.api as { signInSocial: unknown }).signInSocial = refuse('account not linked');
+      const password = await api.rpc('auth', 'signInWithProvider', ['google', 'signUp'], { headers });
+      expect(password.body).toMatchObject({ error: { code: 'conflict' } });
+    } finally {
+      (api.auth.api as { signInSocial: unknown }).signInSocial = signInSocial;
+    }
+    // only the Sign_Up_Screen asks Better Auth to create an account
+    expect(seen).toMatchObject([{ requestSignUp: false }, { requestSignUp: true }]);
   });
 
   it('reports the account email as confirmed until it changes', async () => {

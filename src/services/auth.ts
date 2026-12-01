@@ -12,7 +12,7 @@
  */
 import { isDemoEmail } from './demo';
 import type { Repositories } from '@core/data/repositories';
-import type { AccountDeletionSummary, AccountEmail, AccountUpdate, AuthProvider, ReaderId, Session } from '@core/domain';
+import type { AccountDeletionSummary, AccountEmail, AccountUpdate, AuthProvider, ProviderEntry, ReaderId, Session } from '@core/domain';
 import { MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@core/engines/authForm';
 import { isValidEmail } from '@core/engines/format';
 import { computeStreak } from '@core/engines/streak';
@@ -50,6 +50,13 @@ function authCode(error: unknown): string | undefined {
   if (!isAPIError(error)) return undefined;
   const body = (error as { body?: { code?: unknown } }).body;
   return typeof body?.code === 'string' ? body.code : 'UNKNOWN';
+}
+
+/** Better Auth's message on an API error ("signup disabled", "account not linked", ...). */
+function authMessage(error: unknown): string | undefined {
+  if (!isAPIError(error)) return undefined;
+  const body = (error as { body?: { message?: unknown } }).body;
+  return typeof body?.message === 'string' ? body.message : undefined;
 }
 
 export interface AuthServiceDeps {
@@ -148,19 +155,26 @@ function createAuthRepo({ auth, limiter, lockDemo = false }: AuthServiceDeps, ct
       }
     },
 
-    async signInWithProvider(provider: AuthProvider): Promise<Session> {
+    async signInWithProvider(provider: AuthProvider, from: ProviderEntry = 'signUp'): Promise<Session> {
       // the first release is Android only: Sign in with Apple comes with the iOS release (Requirement 6.2)
       if (provider !== 'google') throw new RepoError('invalid_input', 'Sign in with Apple is not available yet');
       const idToken = ctx.request.header(PROVIDER_TOKEN_HEADER);
       if (idToken === undefined || idToken === '') throw new RepoError('invalid_input', 'The Google sign-in did not finish');
       try {
-        const result = await auth.api.signInSocial({ body: { provider: 'google', idToken: { token: idToken } } });
+        // "Log in" signs in existing readers only; new accounts start from "Create a reader card"
+        const result = await auth.api.signInSocial({
+          body: { provider: 'google', idToken: { token: idToken }, requestSignUp: from !== 'logIn' },
+        });
         if (!('token' in result) || !('user' in result)) throw new RepoError('invalid_input', 'The Google sign-in did not finish');
         return await issue(result.user.id, result.user.email, result.token);
       } catch (error) {
         if (error instanceof RepoError) throw error;
         const code = authCode(error);
         if (code === 'PROVIDER_NOT_FOUND') throw new RepoError('unavailable', 'Google sign-in is not set up yet');
+        const message = authMessage(error);
+        if (message === 'signup disabled') throw new RepoError('not_found', 'No account uses this Google address');
+        // a password account with the same email that has not confirmed it: Better Auth will not link them
+        if (message === 'account not linked') throw new RepoError('conflict', 'This email has an account with a password');
         if (code !== undefined) throw new RepoError('invalid_input', 'The Google sign-in did not finish');
         throw error;
       }

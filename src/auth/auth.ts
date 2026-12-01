@@ -82,7 +82,12 @@ export function createAuth(db: Db, config: AuthConfig, email: EmailSender, clock
     user: { changeEmail: { enabled: true } },
     ...(config.google === undefined
       ? {}
-      : { socialProviders: { google: { clientId: config.google.clientId, clientSecret: config.google.clientSecret } } }),
+      : {
+          socialProviders: {
+            // new accounts only when the app asks (Sign_Up_Screen); "Log in" never creates one
+            google: { clientId: config.google.clientId, clientSecret: config.google.clientSecret, disableImplicitSignUp: true },
+          },
+        }),
     plugins: [
       bearer(),
       magicLink({
