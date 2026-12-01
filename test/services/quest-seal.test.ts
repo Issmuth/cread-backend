@@ -60,14 +60,13 @@ describe('QuestRepo (Requirement 16; UI 29)', () => {
     expect(board.hunt.currentId).toBe(board.hunt.lines[0]?.id);
   });
 
-  it('marks a line found, keeps it current today, and refuses a line not in the week', async () => {
+  it('marks a line found, moves the hunt on to the next line, and refuses a line not in the week', async () => {
     const { hunt } = await ok<{ hunt: WeeklyHunt }>('quest', 'getBoard');
     const first = hunt.lines[0]?.id ?? '';
     const after = await ok<WeeklyHunt>('quest', 'markHuntLineFound', [first]);
     expect(after.lines[0]?.found).toBe(true);
-    expect(after.currentId).toBe(first);
-    // tomorrow the next line is current
-    api.clock.advance(86_400_000);
+    // the next line is current at once, not the next day (user review, 30 Nov)
+    expect(after.currentId).toBe(hunt.lines[1]?.id);
     expect((await ok<{ hunt: WeeklyHunt }>('quest', 'getBoard')).hunt.currentId).toBe(hunt.lines[1]?.id);
     expect((await api.rpc('quest', 'markHuntLineFound', [`${FEATURED_SINCE}:hunt-1`], { token })).status).toBe(404);
   });

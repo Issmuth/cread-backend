@@ -34,21 +34,21 @@ export async function weekHunt(q: Executor, week: ISODate): Promise<Omit<HuntLin
 
 /**
  * The reader's view of the week's hunt: each line found or not, and the Current_Hunt_Line: the first
- * line not found before the reader's day began, so a line found today stays current, found, until
- * tomorrow (the Reference_Implementation keeps a found line current).
+ * line not found yet, so a find moves the hunt straight on to the next line (user review, 30 Nov: a
+ * found line stayed the hunt until the next day). Once every line is found the last one stays current.
  */
-export async function huntView(q: Executor, reader: ReaderId, week: ISODate, dayStart: number): Promise<WeeklyHunt> {
+export async function huntView(q: Executor, reader: ReaderId, week: ISODate): Promise<WeeklyHunt> {
   const lines = await weekHunt(q, week);
   const ids = lines.map((l) => l.id);
   const rows =
     ids.length === 0
       ? []
       : await q
-          .select({ line: huntFound.line, at: huntFound.at })
+          .select({ line: huntFound.line })
           .from(huntFound)
           .where(and(eq(huntFound.reader, reader), inArray(huntFound.line, ids)));
-  const foundAt = new Map(rows.map((r) => [r.line, r.at]));
-  const withFound: HuntLine[] = lines.map((l) => ({ ...l, found: foundAt.has(l.id) }));
-  const current = withFound.find((l) => (foundAt.get(l.id) ?? Infinity) >= dayStart) ?? withFound.at(-1);
+  const found = new Set(rows.map((r) => r.line));
+  const withFound: HuntLine[] = lines.map((l) => ({ ...l, found: found.has(l.id) }));
+  const current = withFound.find((l) => !l.found) ?? withFound.at(-1);
   return { lines: withFound, currentId: current?.id ?? '' };
 }

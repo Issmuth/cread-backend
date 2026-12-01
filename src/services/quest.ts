@@ -8,7 +8,7 @@ import type { HuntLineId, QuestBoard, WeeklyHunt } from '@core/domain';
 import { and, eq, gte, lt, sql } from 'drizzle-orm';
 
 import { huntView, weekHunt, weekOf } from '../db/queries/hunt';
-import { dailyQuests, localDayBounds } from '../db/queries/quests';
+import { dailyQuests } from '../db/queries/quests';
 import { huntFound, pageLog } from '../db/schema';
 import { RepoError } from '../rpc/errors';
 import type { ServiceContext } from './context';
@@ -35,7 +35,7 @@ export function questService(ctx: ServiceContext): Repositories['quest'] {
         .where(and(eq(pageLog.reader, me), gte(pageLog.day, monthStart), lt(pageLog.day, nextMonth)));
       return {
         daily: await dailyQuests(q, me, now, ctx.zone, ctx.dailyGoal),
-        hunt: await huntView(q, me, weekOf(today), localDayBounds(now, ctx.zone)[0]),
+        hunt: await huntView(q, me, weekOf(today)),
         month: { pagesRead: month?.n ?? 0, target: MONTH_QUEST_PAGES },
       };
     },
@@ -48,7 +48,7 @@ export function questService(ctx: ServiceContext): Repositories['quest'] {
       if (!lines.some((l) => l.id === id)) throw new RepoError('not_found', `Hunt line "${id}" is not in this week's hunt`);
       await q.insert(huntFound).values({ reader: me, line: id, at: now }).onConflictDoNothing();
       ctx.events.invalidate([me], ['quest']);
-      return huntView(q, me, week, localDayBounds(now, ctx.zone)[0]);
+      return huntView(q, me, week);
     },
   };
 }
