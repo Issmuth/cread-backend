@@ -47,7 +47,7 @@ export function mountAuth(app: Hono, auth: Auth, log: Logger): void {
 }
 
 /** A plain page in the app's paper colours; no scripts but the reset form's. */
-function page(title: string, body: string): string {
+export function page(title: string, body: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · Cread</title><style>body{margin:0;padding:48px 16px;background:#f3ead8;color:#2b2118;font:17px/1.5 Georgia,serif}
 main{max-width:420px;margin:auto}h1{font-size:26px;font-weight:normal}input,button{font:inherit;width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #2b2118;border-radius:4px;background:#fffaf0}

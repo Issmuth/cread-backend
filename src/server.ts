@@ -18,6 +18,7 @@ import { kaikkiWords, rememberMisses } from './storage/wiktionary';
 import { createAuth, sessionReader } from './auth/auth';
 import { resendSender } from './auth/email';
 import { mountAuth } from './auth/routes';
+import { mountLegal } from './legal/routes';
 import { redisRateLimiter } from './api/rateLimit';
 import { createDb } from './db/client';
 import { migrateUnderLock } from './db/migrate';
@@ -78,6 +79,7 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
     clock,
   );
   mountAuth(app, auth, log);
+  mountLegal(app);
   mountBookText(app, db);
   const limiter = redisRateLimiter(redis);
   // a connection in subscriber mode serves nothing else; it queues while reconnecting and resubscribes after
