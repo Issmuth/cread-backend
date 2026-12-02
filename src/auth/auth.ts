@@ -156,6 +156,12 @@ export function sessionReader(auth: Auth, db: Db) {
       .from(readers)
       .where(eq(readers.userId, found.user.id));
     if (row === undefined || row.deletedAt !== null) return null;
-    return { reader: row.id, timeZone: row.timeZone, dailyGoal: row.dailyGoal, dailyPartTime: row.dailyPartTime };
+    return {
+      reader: row.id,
+      timeZone: row.timeZone,
+      dailyGoal: row.dailyGoal,
+      dailyPartTime: row.dailyPartTime,
+      email: found.user.email,
+    };
   };
 }

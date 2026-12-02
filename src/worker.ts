@@ -16,8 +16,8 @@ import { bullJobQueue, startJobWorker } from './jobs/queue';
 import { SWEEPS } from './jobs/sweeps';
 import { onShutdown } from './lifecycle';
 import { livePublisher } from './live/hub';
-import { adjustableClock, systemClock, type ServerClock } from './services/clock';
-import { syncDevClock } from './dev/devClock';
+import { systemClock, type ServerClock } from './services/clock';
+import { closeDemoDay } from './dev/demoDay';
 import { errorReporterOf } from './ops/reporting';
 import { simulateDay } from './dev/simulateDay';
 import { VERSION } from './shared/version';
@@ -37,10 +37,10 @@ export async function startWorker(config: Config, log: Logger): Promise<void> {
   connection.on('error', (error) => log.warn({ err: error.message }, 'redis error'));
   const publisher = new Redis(config.REDIS_URL);
   publisher.on('error', (error) => log.warn({ err: error.message }, 'redis publisher error'));
-  // Staging's pinned clock, read from Redis as the API instances read it (decision I72)
-  const devClock = config.ENVIRONMENT === 'staging' ? adjustableClock() : null;
-  const clock: ServerClock = devClock ?? systemClock;
-  const stopClockSync = devClock === null ? () => undefined : await syncDevClock(devClock, publisher);
+  // the sweeps run on real time; Staging's pinned Demo_Date belongs to the demo account alone, and its
+  // "Next day" closes the demo world's day itself (closeDemoDay; decision I72)
+  const clock: ServerClock = systemClock;
+  const staging = config.ENVIRONMENT === 'staging';
 
   const reporter = errorReporterOf(config, () => clock.now(), log);
   // with ROLE=all the API's reporter already hears these
@@ -77,12 +77,15 @@ export async function startWorker(config: Config, log: Logger): Promise<void> {
     onDemand: {
       'push-send': (data, now) => sendPush({ db, push }, data, now),
       'export-build': (data, now) => buildExport({ db, store, mail }, data, now),
-      ...(devClock === null
+      ...(!staging
         ? {}
         : {
             // Staging's "Next day": the sample readers live it, and every account's screens refresh
             'dev-next-day': async (data: Readonly<Record<string, unknown>>) => {
-              const lived = await simulateDay(db, Number(data.at));
+              const at = Number(data.at);
+              const lived = await simulateDay(db, at);
+              const closed = await closeDemoDay(db, at);
+              if (closed.readers.length > 0) await events.publish(closed.readers, ['streak', 'profile']);
               const accounts = (await db.select({ id: readers.id }).from(readers).where(isNotNull(readers.userId))).map((r) => r.id);
               if (accounts.length > 0)
                 await events.publish(accounts, ['reading', 'race', 'checkpoint', 'league', 'feed', 'friend', 'swap', 'exchange', 'chat']);
@@ -103,7 +106,6 @@ export async function startWorker(config: Config, log: Logger): Promise<void> {
   log.info({ version: VERSION }, 'worker started');
 
   onShutdown(log, [
-    async () => stopClockSync(),
     () => worker.close(),
     () => queue.close(),
     () => pool.end(),

@@ -96,7 +96,12 @@ const weekClose: Sweep = async (deps, now) => {
 /** Every running race, settled to today in UTC, each in its own transaction. */
 const raceClose: Sweep = async (deps, now) => {
   const today = localDay(now, 'UTC');
-  const running = await deps.db.select({ id: races.id }).from(races).where(eq(races.state, 'running'));
+  // a race that has not started by today is left alone (Staging's demo races are dated in the Demo_Date's
+  // April 2027, ahead of real time)
+  const running = await deps.db
+    .select({ id: races.id })
+    .from(races)
+    .where(and(eq(races.state, 'running'), or(isNull(races.startedOn), lte(races.startedOn, today))));
   let closed = 0;
   for (const { id } of running) {
     const settled = await deps.db.transaction((tx) => settleRace(tx, id, today));

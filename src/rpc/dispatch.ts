@@ -34,6 +34,8 @@ export interface SessionReader {
   readonly dailyGoal?: number;
   /** The Daily parts morning time stored for them (decision I70). */
   readonly dailyPartTime?: string;
+  /** The account's email; Staging's shared demo account reads the pinned Demo_Date (`clockFor`). */
+  readonly email?: string;
 }
 
 /** Resolves a bearer Session_Token; null for a missing, expired or revoked one. Implemented by the Auth_Service. */
@@ -53,7 +55,13 @@ export type ServiceRegistry = { readonly [K in RepoName]?: ServiceFactory<K> | O
 
 export interface DispatchDeps {
   readonly db: Db;
+  /** Real time: rate limits, signed URLs, and every call without a clock of its own. */
   readonly clock: ServerClock;
+  /**
+   * The clock a signed-in reader's call runs on, when it is not `clock`: Staging gives the shared demo
+   * account its pinned Demo_Date and every other account real time.
+   */
+  readonly clockFor?: (session: SessionReader) => ServerClock;
   readonly log: Logger;
   readonly authenticate: Authenticator;
   readonly limiter: RateLimiter;
@@ -125,9 +133,9 @@ export function mountRpc(app: Hono, deps: DispatchDeps): void {
     bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json(errorBody('invalid_input', 'The request body is too large'), 413) }),
   );
   app.post('/rpc/:repo/:method', async (c) => {
-    // the server's now on every reply, so the app's screens read the same clock as its data: Staging's
-    // pinned Demo_Date, or real time anywhere else (found on a device: the app said "November seal" and
-    // "1 min ago" over April 2027 data)
+    // the server's now on every reply, so the app's screens read the same clock as its data: the demo
+    // account's pinned Demo_Date on Staging, or real time (found on a device: the app said "November
+    // seal" and "1 min ago" over April 2027 data). A signed-in call replaces it with its reader's clock.
     c.header(NOW_HEADER, String(deps.clock.now()));
     try {
       return await dispatch(c, deps);
@@ -157,6 +165,8 @@ async function dispatch(c: Context, deps: DispatchDeps): Promise<Response> {
   const now = deps.clock.now();
   const session = await authenticate(c, deps);
   if (session === null && !route.public) throw new Refusal(401, errorBody('invalid_input', 'Sign in again'));
+  const clock = session !== null && deps.clockFor !== undefined ? deps.clockFor(session) : deps.clock;
+  if (clock !== deps.clock) c.header(NOW_HEADER, String(clock.now()));
 
   const limitKey = session !== null ? `reader:${session.reader}` : `addr:${address(c)}`;
   const decision = await deps.limiter.hit(limitKey, session !== null ? LIMITS.reader : LIMITS.address, now);
@@ -203,7 +213,7 @@ async function dispatch(c: Context, deps: DispatchDeps): Promise<Response> {
   const jobs: JobRequest[] = [];
   const replyHeaders = new Map<string, string>();
   const shared = (): Omit<ServiceContext, 'tx'> => ({
-    clock: deps.clock,
+    clock,
     reader: session?.reader ?? null,
     zone,
     dailyGoal,

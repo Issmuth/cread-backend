@@ -21,8 +21,9 @@ import { mountUploads } from '../../src/api/uploads';
 import { cdnUploadSigner, memoryUploadStore } from '../../src/storage/uploads';
 import type { WordSource } from '../../src/storage/wiktionary';
 import { createLogger } from '../../src/config/logger';
-import { mountRpc } from '../../src/rpc/dispatch';
-import { pinnedClock, type PinnedClock } from '../../src/services/clock';
+import { mountRpc, type SessionReader } from '../../src/rpc/dispatch';
+import { pinnedClock, type PinnedClock, type ServerClock } from '../../src/services/clock';
+import { isDemoEmail } from '../../src/services/demo';
 import { cachedPlaceSearch, venueSearch } from '../../src/services/placeSearch';
 import { createServices } from '../../src/services/registry';
 import type { BookTextLoader } from '../../src/storage/bookText';
@@ -70,7 +71,14 @@ export interface TestApi {
 export const TEST_CDN = 'https://cdn.test';
 export const TEST_CDN_KEY = 'k'.repeat(32);
 
-export function testApi(test: TestDb, options: { readonly lockDemo?: boolean; readonly words?: WordSource } = {}): TestApi {
+export interface TestApiOptions {
+  readonly lockDemo?: boolean;
+  readonly words?: WordSource;
+  /** Staging's pinned Demo_Date clock: the shared demo account's calls run on it, as `server.ts` wires it. */
+  readonly demoClock?: ServerClock;
+}
+
+export function testApi(test: TestDb, options: TestApiOptions = {}): TestApi {
   const clock = pinnedClock(DEMO_NOW);
   const mail = recordingSender();
   const redis = testRedis();
@@ -90,9 +98,13 @@ export function testApi(test: TestDb, options: { readonly lockDemo?: boolean; re
   mountPush(app, { db: test.db, clock, authenticate: sessionReader(auth, test.db) });
   const uploadStore = memoryUploadStore();
   mountUploads(app, { db: test.db, clock, authenticate: sessionReader(auth, test.db), store: uploadStore });
+  const demoClock = options.demoClock;
   mountRpc(app, {
     db: test.db,
     clock,
+    ...(demoClock === undefined
+      ? {}
+      : { clockFor: (session: SessionReader) => (session.email !== undefined && isDemoEmail(session.email) ? demoClock : clock) }),
     log,
     authenticate: sessionReader(auth, test.db),
     limiter,
