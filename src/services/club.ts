@@ -19,6 +19,7 @@ import type {
   ClubId,
   ClubMember,
   ClubPace,
+  Heading,
   ISODate,
   MemberStatus,
   NewClub,
@@ -60,6 +61,9 @@ export const BEHIND_CHAPTERS = 2;
 const DATED_HEADING = /^\W?[_\u200B]\d{1,2} [A-Z][a-z]+\./;
 /** A mark as written (`_3 May.`) and as the typeset text holds it. */
 const markForms = (mark: string): string[] => [mark, mark.replace(/_/g, '\u200B')];
+/** Where the first chapter after `at` starts, or `end` when none does. */
+const nextChapterStart = (headings: readonly Heading[], at: number, end: number): number =>
+  headings.find((h) => h.level === 'chapter' && h.offset > at)?.offset ?? end;
 
 type ClubRow = typeof clubs.$inferSelect;
 
@@ -182,7 +186,11 @@ export function clubService(deps: ClubServiceDeps) {
       });
     }
 
-    /** Each entry placed in the current text by the dated heading that opens it (Reference_Implementation). */
+    /**
+     * Each entry placed in the current text by the heading that opens it (Reference_Implementation): it
+     * runs to the next dated heading, or to the next chapter when that comes first (a chapter-a-day
+     * read-along has no dated headings).
+     */
     async function placeEntries(bookId: string, entries: readonly ReadAlongEntry[]): Promise<ReadAlongEntry[]> {
       const book = await deps.texts(q, bookId);
       if (book === null) return entries.map((e) => ({ ...e }));
@@ -198,8 +206,10 @@ export function clubService(deps: ClubServiceDeps) {
         const forms = markForms(e.mark);
         const i = book.paragraphs.findIndex((p) => forms.some((m) => p.slice(0, m.length + 2).includes(m)));
         if (i < 0) return { ...e };
+        const at = starts[i] ?? 0;
         const next = book.paragraphs.findIndex((p, j) => j > i && DATED_HEADING.test(p));
-        return { ...e, at: starts[i] ?? 0, end: next < 0 ? textEnd : (starts[next] ?? textEnd) };
+        const dated = next < 0 ? textEnd : (starts[next] ?? textEnd);
+        return { ...e, at, end: Math.min(dated, nextChapterStart(book.headings, at, textEnd)) };
       });
     }
 

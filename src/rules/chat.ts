@@ -7,13 +7,15 @@
  *   Swap lapses or is called off, or when either member blocks the other; the "closed" line is written once;
  * - it stays readable to its two members after it closes.
  */
-import type { ChatEntry, MeetUp, ReaderId, Swap } from '@core/domain';
+import type { ChatEntry, ISODate, MeetUp, ReaderId, Swap } from '@core/domain';
 import { LAPSE_MS } from '@core/engines/exchangeRules';
 import { and, asc, count, eq, or } from 'drizzle-orm';
 
 import { blockedBetween } from '../db/queries/social';
 import type { Executor } from '../db/queries/streak';
 import { chatEntries, swaps } from '../db/schema';
+import { nextWeekday, type SwapOpening } from '../seed/demoOpenings';
+import { localDay } from '../services/zone';
 
 type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never;
 
@@ -27,9 +29,23 @@ export async function addEntry(q: Executor, swapId: string, entry: WithoutId<Cha
   return full;
 }
 
-/** Opens the chat of a Swap just agreed, with its intro line. */
-export async function openChat(q: Executor, swap: Swap): Promise<void> {
+const MINUTE = 60_000;
+
+/**
+ * Opens the chat of a Swap just agreed, with its intro line and the scripted opening of a demo swap, if
+ * any (`demoOpenings.ts`); `agreedOn` is the agreeing reader's Local_Day, from which the meet-up is dated.
+ */
+export async function openChat(q: Executor, swap: Swap, opening?: SwapOpening, agreedOn?: ISODate): Promise<void> {
   await addEntry(q, swap.id, { kind: 'system', event: { kind: 'intro' }, at: swap.agreedAt });
+  for (const e of opening?.entries ?? []) {
+    const at = swap.agreedAt + e.afterMin * MINUTE;
+    if (e.kind === 'message') await addEntry(q, swap.id, { kind: 'message', from: e.from, text: e.text, at });
+    else {
+      const day = nextWeekday(agreedOn ?? localDay(swap.agreedAt, 'UTC'), e.weekday);
+      const meetUp: MeetUp = { day, time: e.time, place: { ...e.place } };
+      await addEntry(q, swap.id, { kind: 'proposal', from: e.from, meetUp, state: 'open', at });
+    }
+  }
 }
 
 /** When a chat closes, or null while it is open (UI 60.17, 60.18). */

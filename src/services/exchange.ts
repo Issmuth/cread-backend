@@ -45,6 +45,7 @@ import { releaseUpload, useUpload } from './uploads';
 import { isUploadRef } from '../storage/uploads';
 import type { ServiceContext } from './context';
 import { requireReader } from './profile';
+import { openingFor } from '../seed/demoOpenings';
 import { localDay } from './zone';
 
 /** The Add_Own_Screen's field limits (UI 57.6). */
@@ -411,15 +412,17 @@ export function exchangeService(ctx: ServiceContext): Repositories['exchange'] {
         return null;
       }
       const swapId = newId('swap');
+      // the demo's seeded request opens swap no. 0007 with its scripted chat (demoOpenings.ts)
+      const opening = openingFor(id);
       const state = await exchangeStep(
         q,
         people,
-        { type: 'answer', id, by: me, accept: true, picked: reply.pickedBookId, swapId, no: await nextSwapNo() },
+        { type: 'answer', id, by: me, accept: true, picked: reply.pickedBookId, swapId, no: opening?.no ?? (await nextSwapNo()) },
         now(),
       );
       const swap = state.swaps.find((s) => s.id === swapId);
       if (swap === undefined) throw new RepoError('unavailable', 'The swap was not made');
-      await openChat(q, swap);
+      await openChat(q, swap, opening, localDay(swap.agreedAt, ctx.zone));
       await markInbox(me, id, { agreed: swapId });
       if (row !== undefined)
         ctx.jobs.enqueue({

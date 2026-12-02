@@ -53,6 +53,7 @@ import {
   raceResults,
   races,
   readAlongMembers,
+  readAlongRead,
   readAlongs,
   readers,
   readingStates,
@@ -67,6 +68,7 @@ import {
   weeklyXp,
 } from '../db/schema';
 import { fromWall, localDay } from '../services/zone';
+import type { SwapOpening } from './demoOpenings';
 
 /** The account the Prototype signs in as (UI Requirement 76.7). */
 export const DEMO_ACCOUNT = {
@@ -210,6 +212,8 @@ export interface DemoGraph {
       addedOn: ISODate;
     }[];
     requests: { id: string; from: string; to: string; book: string; madeAt: number }[];
+    /** Scripted swap chat openings; the server plays its copy (`demoOpenings.ts`, kept equal by a test). */
+    openings: readonly SwapOpening[];
   };
   readonly places: { saved: { place: PublicPlace; savedOn: ISODate }[] };
   readonly seals: readonly { id: string; pressed: boolean }[];
@@ -426,6 +430,10 @@ export async function seedDemo(db: Db, auth: Auth, graph: DemoGraph): Promise<Se
       })),
     });
     if (r.joined) await db.insert(readAlongMembers).values({ readAlong: r.id, reader: me });
+    // the entries the demo account has read (a read-along under way shows read, missed and today's)
+    const read = r.entries.filter((e) => e.read === true);
+    if (r.joined && read.length > 0)
+      await db.insert(readAlongRead).values(read.map((e) => ({ readAlong: r.id, reader: me, date: e.date })));
   }
 
   // races, written Checkpoints and answers

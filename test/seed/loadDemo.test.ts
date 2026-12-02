@@ -5,6 +5,9 @@ import { and, count, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { authUsers, checkpointAnswers, checkpoints, readers } from '../../src/db/schema';
+import type { ReadAlong, Swap, SwapChat } from '@core/domain';
+
+import { DEMO_OPENINGS } from '../../src/seed/demoOpenings';
 import { DEMO_ACCOUNT, type DemoGraph } from '../../src/seed/demoSeed';
 import { loadDemoSeed } from '../../src/seed/loadDemo';
 import { memoryObjectStore } from '../../src/storage/objectStore';
@@ -69,5 +72,29 @@ describe('Loading the Demo_Seed into Staging (Requirement 37.1)', () => {
     expect(await automaticCount()).toBe(imported);
     const [me] = await test.db.select({ name: readers.name }).from(readers).where(eq(readers.id, GRAPH.userId));
     expect(me?.name).toBe(DEMO_ACCOUNT.name);
+
+    // the demo shows a read-along under way and a swap with its chat (user review, 2 Dec)
+    const signedIn = await api.rpc('auth', 'logIn', [DEMO_ACCOUNT.email, DEMO_ACCOUNT.password]);
+    const token = signedIn.headers.get('set-auth-token') ?? '';
+    const running = await api.rpc<ReadAlong>('club', 'getReadAlong', ['readalong-mummy'], { token });
+    expect(running.body.ok).toBe(true);
+    const readAlong = (running.body as { value: ReadAlong }).value;
+    expect(readAlong.joined).toBe(true);
+    expect(readAlong.entries.filter((e) => e.read === true)).toHaveLength(3);
+    // each chapter's entry ends where the next chapter starts, not at the end of the book
+    for (const [i, e] of readAlong.entries.slice(0, -1).entries()) expect(e.end).toBe(readAlong.entries[i + 1]?.at);
+    expect((await api.rpc('club', 'nextReadAlong', [], { token })).body).toMatchObject({ value: { id: 'readalong-mummy' } });
+
+    const agreed = await api.rpc<Swap>('exchange', 'answer', ['req-pixel-dracula', { accept: true, pickedBookId: 'paper-pixel-willows' }], { token });
+    expect(agreed.body).toMatchObject({ ok: true, value: { no: '0007' } });
+    const swap = (agreed.body as { value: Swap }).value;
+    const chat = (await api.rpc<SwapChat>('chat', 'get', [swap.id], { token })).body as { value: SwapChat };
+    expect(chat.value.entries.map((e) => e.kind)).toEqual(['system', 'message', 'message', 'proposal']);
+    const proposal = chat.value.entries[3];
+    expect(proposal?.kind === 'proposal' && new Date(`${proposal.meetUp.day}T00:00:00Z`).getUTCDay()).toBe(0);
   }, 300_000);
+
+  it('keeps the scripted swap opening equal to the graph (exchange.openings)', () => {
+    expect(DEMO_OPENINGS).toEqual(GRAPH.exchange.openings);
+  });
 });
