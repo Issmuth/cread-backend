@@ -14,4 +14,6 @@ vendor/cread/android
 vendor/cread/ios
 vendor/cread/assets
 vendor/cread/scripts
+# the Seed_Data graph a Demo_World is written from (src/seed/demoWorld.ts)
+!vendor/cread/scripts/generated/demo-seed.json
 vendor/cread/.git
