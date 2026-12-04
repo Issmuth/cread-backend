@@ -10,6 +10,8 @@
  * Ported from the Reference_Implementation (`vendor/cread/src/data/mock/repos/auth.ts`) for the
  * argument checks and answers.
  */
+import { DEMO_ACCOUNT } from '../seed/demoSeed';
+import { createDemoWorld } from '../seed/demoWorld';
 import { isDemoEmail } from './demo';
 import type { Repositories } from '@core/data/repositories';
 import type { AccountDeletionSummary, AccountEmail, AccountUpdate, AuthProvider, ProviderEntry, ReaderId, Session } from '@core/domain';
@@ -64,13 +66,15 @@ export interface AuthServiceDeps {
   readonly limiter: RateLimiter;
   /** Staging's shared demo account keeps its email and password and is never deleted (decision I83). */
   readonly lockDemo?: boolean;
+  /** Staging: signing in to the shared demo account opens a fresh Demo_World instead (`seed/demoWorld.ts`). */
+  readonly demoWorlds?: boolean;
 }
 
 export function authService(deps: AuthServiceDeps): OutsideTransaction<'auth'> {
   return outsideTransaction((ctx) => createAuthRepo(deps, ctx));
 }
 
-function createAuthRepo({ auth, limiter, lockDemo = false }: AuthServiceDeps, ctx: PlainContext): Repositories['auth'] {
+function createAuthRepo({ auth, limiter, lockDemo = false, demoWorlds = false }: AuthServiceDeps, ctx: PlainContext): Repositories['auth'] {
   const locked = (email: string) => lockDemo && isDemoEmail(email);
   const { db } = ctx;
   const bearer = (): Headers => new Headers({ authorization: ctx.request.header('authorization') ?? '' });
@@ -115,6 +119,18 @@ function createAuthRepo({ auth, limiter, lockDemo = false }: AuthServiceDeps, ct
     return { reader, ...row };
   }
 
+  /** Opens a new Demo_World and signs in to its account (a few a hour per address: each writes the whole demo). */
+  async function openDemoWorld(): Promise<Session> {
+    const key = `demo-world-addr:${ctx.request.address}`;
+    const now = ctx.clock.now();
+    if (!(await limiter.check(key, LIMITS.demoWorldAddress, now)).allowed)
+      throw new RepoError('limit_reached', 'Too many demos opened. Wait a while and try again');
+    await limiter.hit(key, LIMITS.demoWorldAddress, now);
+    const world = await createDemoWorld(db, auth);
+    const result = await auth.api.signInEmail({ body: { email: world.email, password: world.password } });
+    return issue(result.user.id, result.user.email, result.token);
+  }
+
   async function accountExists(email: string): Promise<boolean> {
     const [row] = await db
       .select({ id: authUsers.id })
@@ -145,6 +161,8 @@ function createAuthRepo({ auth, limiter, lockDemo = false }: AuthServiceDeps, ct
     async logIn(email: string, password: string): Promise<Session> {
       if (email.trim() === '' || password === '') throw new RepoError('invalid_input', 'The email and password match no account');
       await failedSignInGate(email);
+      // "Explore the demo" on Staging: a fresh, private copy of the demo, so no visitor sees another's changes
+      if (demoWorlds && isDemoEmail(email) && password === DEMO_ACCOUNT.password) return openDemoWorld();
       try {
         const result = await auth.api.signInEmail({ body: { email: email.trim(), password } });
         return await issue(result.user.id, result.user.email, result.token);

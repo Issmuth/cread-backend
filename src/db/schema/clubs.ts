@@ -22,6 +22,8 @@ export const clubs = pgTable(
     meeting: jsonb('meeting').$type<ClubMeeting>(),
     openToAnyone: boolean('open_to_anyone').notNull(),
     createdAt: instant('created_at').notNull(),
+    /** The founder's world (`readers.world`): open clubs are listed in their own world only. */
+    world: text('world').notNull().default(''),
   },
   (t) => [index('clubs_founder').on(t.founder), index('clubs_open_created').on(t.openToAnyone, t.createdAt, t.id)],
 );
@@ -57,6 +59,8 @@ export const readAlongs = pgTable(
      * heading mark that finds each in the text. Placed in the current text when read (decision I58).
      */
     entries: jsonb('entries').$type<Pick<ReadAlongEntry, 'date' | 'title' | 'place' | 'minutes' | 'mark'>[]>().notNull().default([]),
+    /** The world it is offered in (`readers.world`). */
+    world: text('world').notNull().default(''),
   },
   (t) => [index('read_alongs_club').on(t.club), index('read_alongs_starts_on').on(t.startsOn, t.id)],
 );

@@ -11,6 +11,7 @@ import { and, count, eq, lte, ne, sum } from 'drizzle-orm';
 import type { Repositories } from '@core/data/repositories';
 import { RepoError } from '../rpc/errors';
 import { leagueStanding } from '../db/queries/league';
+import { worldOf } from '../db/queries/readers';
 import { friendService } from './friend';
 import { friendIds } from '../db/queries/social';
 import { loadStreakState, type Executor } from '../db/queries/streak';
@@ -40,10 +41,16 @@ export function requireReader(ctx: Pick<ServiceContext, 'reader'>): ReaderId {
 /** True when another reader (deleted ones included, until their row goes) has the name. */
 async function isTaken(q: Executor, trimmed: string, me: ReaderId | null): Promise<boolean> {
   const key = trimmed.toLowerCase();
+  // names are unique within a world: a Demo_World has its own corvid_reads and sample readers
+  const world = me === null ? '' : await worldOf(q, me);
   const [row] = await q
     .select({ id: readers.id })
     .from(readers)
-    .where(me === null ? eq(readers.nameLower, key) : and(eq(readers.nameLower, key), ne(readers.id, me)))
+    .where(
+      me === null
+        ? and(eq(readers.nameLower, key), eq(readers.world, world))
+        : and(eq(readers.nameLower, key), eq(readers.world, world), ne(readers.id, me)),
+    )
     .limit(1);
   return row !== undefined;
 }

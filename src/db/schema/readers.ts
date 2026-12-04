@@ -17,10 +17,15 @@ export const readers = pgTable(
     id: id('id').primaryKey(),
     /** The Auth_Service user this reader belongs to; null for the Demo_Seed's sample readers. */
     userId: text('user_id').unique(),
+    /**
+     * The world the reader lives in: `''` for everyone, or a Demo_World's tag for a judge's private copy of
+     * the demo (`services/demoWorld.ts`). Names, reader numbers and the global lists are per world.
+     */
+    world: text('world').notNull().default(''),
     name: text('name').notNull(),
     /** Lower-cased name for the Name_Check and search (UI Requirement 22). */
     nameLower: text('name_lower').notNull(),
-    readerNo: integer('reader_no').notNull().unique(),
+    readerNo: integer('reader_no').notNull(),
     memberSince: isoDate('member_since').notNull(),
     admitted: isoDate('admitted').notNull(),
     face: jsonb('face').$type<FaceChoice>().notNull(),
@@ -39,7 +44,8 @@ export const readers = pgTable(
     deletedAt: instant('deleted_at'),
   },
   (t) => [
-    uniqueIndex('readers_name_lower').on(t.nameLower),
+    uniqueIndex('readers_world_name_lower').on(t.world, t.nameLower),
+    uniqueIndex('readers_world_reader_no').on(t.world, t.readerNo),
     index('readers_name_trgm').using('gin', sql`${t.nameLower} gin_trgm_ops`),
     index('readers_time_zone').on(t.timeZone),
   ],

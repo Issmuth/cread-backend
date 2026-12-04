@@ -1,9 +1,15 @@
 /** Readers as other screens show them (`ReaderSummary`), shared by services. */
 import type { ReaderAvatar, ReaderId, ReaderSummary } from '@core/domain';
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 
 import { readers } from '../schema';
 import type { Executor } from './streak';
+
+/** The reader's world (`readers.world`): `''`, or the tag of the Demo_World they live in. */
+export async function worldOf(q: Executor, reader: ReaderId): Promise<string> {
+  const [row] = await q.select({ world: readers.world }).from(readers).where(eq(readers.id, reader));
+  return row?.world ?? '';
+}
 
 /**
  * How another reader sees `avatar`: a stored `self` (a reader with no photo Upload, whose colour face only

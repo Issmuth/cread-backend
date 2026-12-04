@@ -9,6 +9,8 @@
 import type { ISODate, PublicPlace, ReaderId } from '@core/domain';
 import { addDays } from '@core/engines/calendarDay';
 
+import { inWorld, splitWorld } from '../services/demo';
+
 export type OpeningEntry =
   | { readonly kind: 'message'; readonly from: ReaderId; readonly text: string; readonly afterMin: number }
   | {
@@ -49,7 +51,20 @@ export const DEMO_OPENINGS: readonly SwapOpening[] = [
   },
 ];
 
-export const openingFor = (requestId: string): SwapOpening | undefined => DEMO_OPENINGS.find((o) => o.requestId === requestId);
+/**
+ * The scripted opening of the seeded request `requestId`, if it is one. A Demo_World's copy of the
+ * request (`req-pixel-dracula~{world}`) plays it between that world's readers.
+ */
+export function openingFor(requestId: string): SwapOpening | undefined {
+  const { base, world } = splitWorld(requestId);
+  const opening = DEMO_OPENINGS.find((o) => o.requestId === base);
+  if (opening === undefined || world === '') return opening;
+  return {
+    ...opening,
+    requestId,
+    entries: opening.entries.map((e) => ({ ...e, from: inWorld(e.from, world) as ReaderId })),
+  };
+}
 
 const weekdayOf = (day: ISODate): number => new Date(`${day}T00:00:00Z`).getUTCDay();
 

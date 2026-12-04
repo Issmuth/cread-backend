@@ -12,7 +12,7 @@ import { partitionNotes, type NoteReader } from '@core/engines/noteVisibility';
 import { and, count, desc, eq, gte, inArray, isNull } from 'drizzle-orm';
 
 import { chapterOfPage, chapterStarts } from '../db/queries/chapters';
-import { readerSummaries } from '../db/queries/readers';
+import { readerSummaries, worldOf } from '../db/queries/readers';
 import { requireBook } from '../db/queries/shelves';
 import { blockedBetween, friendIds } from '../db/queries/social';
 import type { Executor } from '../db/queries/streak';
@@ -113,7 +113,7 @@ export function noteService(ctx: ServiceContext): Repositories['note'] {
       .select({ note: notes })
       .from(notes)
       .innerJoin(readers, eq(readers.id, notes.author))
-      .where(and(eq(notes.bookId, bookId), isNull(readers.deletedAt)))
+      .where(and(eq(notes.bookId, bookId), isNull(readers.deletedAt), eq(readers.world, await worldOf(q, me))))
       .orderBy(desc(notes.createdAt), desc(notes.id));
     return rows.map((r) => r.note).filter((n) => !hidden.has(n.author));
   }

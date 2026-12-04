@@ -12,6 +12,8 @@ FROM deps AS build
 COPY tsconfig.json tsup.config.ts ./
 COPY src ./src
 COPY vendor/cread/src ./vendor/cread/src
+# the Seed_Data graph a Demo_World is written from (src/seed/demoWorld.ts), bundled into dist
+COPY vendor/cread/scripts/generated/demo-seed.json ./vendor/cread/scripts/generated/demo-seed.json
 RUN npm run build
 
 FROM node:22-alpine AS runtime

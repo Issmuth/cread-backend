@@ -32,6 +32,7 @@ import { and, eq, lte } from 'drizzle-orm';
 import type { Auth } from '../auth/auth';
 import type { Db } from '../db/client';
 import { huntLineId, weekOf } from '../db/queries/hunt';
+import type { Executor } from '../db/queries/streak';
 import {
   activeMinutes,
   checkpointAnswers,
@@ -230,22 +231,35 @@ export interface SeededIds {
 const dayInstant = (day: ISODate, zone: string): number => fromWall(Date.parse(`${day}T09:00:00Z`), zone);
 
 export async function seedDemo(db: Db, auth: Auth, graph: DemoGraph): Promise<SeededIds> {
+  // the demo account, its reader re-keyed to the Seed_Data's id
+  const { user } = await auth.api.signUpEmail({
+    body: { email: DEMO_ACCOUNT.email, password: DEMO_ACCOUNT.password, name: DEMO_ACCOUNT.name },
+  });
+  return seedWorld(db, graph, { userId: user.id, world: '' });
+}
+
+/** Where `seedWorld` writes: the demo account's user, and the world its readers, clubs and read-alongs live in. */
+export interface WorldTarget {
+  readonly userId: string;
+  /** `''` for the shared demo; a Demo_World's tag, with `graph` already carrying its ids (`demoWorld.ts`). */
+  readonly world: string;
+}
+
+/** Writes the Seed_Data graph's world around the demo account's user (its reader is replaced). */
+export async function seedWorld(db: Executor, graph: DemoGraph, { userId, world }: WorldTarget): Promise<SeededIds> {
   const me = graph.userId;
   const zone = graph.zone;
   const now = graph.demoInstant;
   const today = localDay(now, zone);
 
-  // the demo account, its reader re-keyed to the Seed_Data's id
-  const { user } = await auth.api.signUpEmail({
-    body: { email: DEMO_ACCOUNT.email, password: DEMO_ACCOUNT.password, name: DEMO_ACCOUNT.name },
-  });
-  await db.delete(readers).where(eq(readers.userId, user.id));
+  await db.delete(readers).where(eq(readers.userId, userId));
   const card = graph.account.card;
   let spare = 900000;
   await db.insert(readers).values(
     graph.readers.map((r) => ({
       id: r.id,
-      userId: r.id === me ? user.id : null,
+      world,
+      userId: r.id === me ? userId : null,
       name: r.id === me ? card.name : r.name,
       nameLower: (r.id === me ? card.name : r.name).toLowerCase(),
       readerNo: r.id === me ? card.readerNo : (r.readerNo ?? spare++),
@@ -398,6 +412,7 @@ export async function seedDemo(db: Db, auth: Auth, graph: DemoGraph): Promise<Se
       meeting: c.meeting ?? null,
       openToAnyone: c.openToAnyone,
       createdAt: now,
+      world,
     });
     const members = new Set((graph.clubs.members[c.id] ?? []).map((m) => m.readerId).filter((id) => readerSet.has(id)));
     if (graph.clubs.mine.includes(c.id)) members.add(me);
@@ -421,6 +436,7 @@ export async function seedDemo(db: Db, auth: Auth, graph: DemoGraph): Promise<Se
       title: r.title,
       description: r.description,
       startsOn: r.startsOn,
+      world,
       entries: r.entries.map(({ date, title, place, minutes, mark }) => ({
         date,
         title,

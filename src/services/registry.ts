@@ -40,6 +40,8 @@ export interface ServiceDeps {
   readonly words?: WordSource;
   /** Staging only: the shared demo account is locked (decision I83). */
   readonly lockDemo?: boolean;
+  /** Staging only: signing in to the shared demo account opens a fresh Demo_World (`seed/demoWorld.ts`). */
+  readonly demoWorlds?: boolean;
 }
 
 export function createServices(deps: ServiceDeps): ServiceRegistry {

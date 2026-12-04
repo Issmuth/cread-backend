@@ -23,7 +23,7 @@ import { redisRateLimiter } from './api/rateLimit';
 import { createDb } from './db/client';
 import { migrateUnderLock } from './db/migrate';
 import { mountRpc, type SessionReader } from './rpc/dispatch';
-import { isDemoEmail } from './services/demo';
+import { isDemoWorldEmail } from './services/demo';
 import { adjustableClock, systemClock, type ServerClock } from './services/clock';
 import { syncDevClock } from './dev/devClock';
 import { mountDev } from './dev/routes';
@@ -51,11 +51,12 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
   await migrateUnderLock(pool, log);
 
   // Staging's demo clock can be pinned through /dev/clock, shared by every instance (decision I72). Only
-  // the shared demo account lives on it; every other account, and the server itself, runs on real time.
+  // the shared demo account and the Demo_Worlds copied from it live on it; every other account, and the
+  // server itself, runs on real time.
   const devClock = config.ENVIRONMENT === 'staging' ? adjustableClock() : null;
   const clock: ServerClock = systemClock;
   const clockFor = (session: SessionReader): ServerClock =>
-    devClock !== null && session.email !== undefined && isDemoEmail(session.email) ? devClock : systemClock;
+    devClock !== null && session.email !== undefined && isDemoWorldEmail(session.email) ? devClock : systemClock;
   const stopClockSync = devClock === null ? () => undefined : await syncDevClock(devClock, redis);
 
   const reporter = errorReporterOf(config, () => clock.now(), log);
@@ -127,6 +128,8 @@ export async function startServer(config: Config, log: Logger): Promise<void> {
       texts: cdnBookTexts(),
       places: cachedPlaceSearch(venueSearch, () => clock.now()),
       lockDemo: config.ENVIRONMENT === 'staging',
+      // each "Explore the demo" gets its own untouched copy of the demo (judges, December 2026)
+      demoWorlds: config.ENVIRONMENT === 'staging',
       // any word the dictionary lacks, from Wiktionary through kaikki.org (decision I84)
       words: rememberMisses(kaikkiWords(), () => clock.now()),
     }),

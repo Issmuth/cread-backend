@@ -33,7 +33,7 @@ import { PARAGRAPH_SEPARATOR } from '@core/domain';
 import { and, asc, count, eq, inArray, isNull } from 'drizzle-orm';
 
 import { chapterOfPage, chapterStarts } from '../db/queries/chapters';
-import { readerSummaries } from '../db/queries/readers';
+import { readerSummaries, worldOf } from '../db/queries/readers';
 import { putOnReading, requireBook } from '../db/queries/shelves';
 import { blockedBetween, friendIds } from '../db/queries/social';
 import type { Executor } from '../db/queries/streak';
@@ -292,7 +292,13 @@ export function clubService(deps: ClubServiceDeps) {
 
       async listOpen(): Promise<Club[]> {
         const me = requireReader(ctx);
-        const rows = await q.select().from(clubs).where(eq(clubs.openToAnyone, true)).orderBy(asc(clubs.createdAt), asc(clubs.id));
+        // open clubs of the reader's own world: a Demo_World's are its own (services/demo.ts)
+        const world = await worldOf(q, me);
+        const rows = await q
+          .select()
+          .from(clubs)
+          .where(and(eq(clubs.openToAnyone, true), eq(clubs.world, world)))
+          .orderBy(asc(clubs.createdAt), asc(clubs.id));
         const out: Club[] = [];
         for (const r of rows) if (!(await isMember(me, r.id))) out.push(await toClub(q, r));
         return out;
@@ -343,6 +349,7 @@ export function clubService(deps: ClubServiceDeps) {
           meeting: place ? { place: { name: place } } : null,
           openToAnyone: input.openToAnyone,
           createdAt: now,
+          world: await worldOf(q, me),
         };
         await q.insert(clubs).values(row);
         // as the seeded club the reader is in, a new club tells its founder about new notes
@@ -372,7 +379,12 @@ export function clubService(deps: ClubServiceDeps) {
         const me = requireReader(ctx);
         const day = today();
         const views: ReadAlong[] = [];
-        for (const r of await q.select().from(readAlongs).orderBy(asc(readAlongs.startsOn), asc(readAlongs.id)))
+        const world = await worldOf(q, me);
+        for (const r of await q
+          .select()
+          .from(readAlongs)
+          .where(eq(readAlongs.world, world))
+          .orderBy(asc(readAlongs.startsOn), asc(readAlongs.id)))
           views.push(await readAlongView(me, r));
         // a joined read-along that is running keeps its place on Today once it starts
         const running = views.filter((r) => r.joined && stillRunning(r, day));

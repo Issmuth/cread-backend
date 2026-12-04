@@ -174,6 +174,15 @@ export function exchangeService(ctx: ServiceContext): Repositories['exchange'] {
     return String((Number(row?.no ?? '0') || 0) + 1).padStart(4, '0');
   }
 
+  /** The scripted swap's own number while it is free (each Demo_World plays the same script), else the next. */
+  async function swapNoFor(opening: { readonly no: string } | undefined): Promise<string> {
+    if (opening !== undefined) {
+      const [taken] = await q.select({ id: swaps.id }).from(swaps).where(eq(swaps.no, opening.no)).limit(1);
+      if (taken === undefined) return opening.no;
+    }
+    return nextSwapNo();
+  }
+
   const markInbox = async (me: ReaderId, id: RequestId, outcome: { agreed: SwapId } | { declined: true }) => {
     await q
       .update(inboxItems)
@@ -417,7 +426,7 @@ export function exchangeService(ctx: ServiceContext): Repositories['exchange'] {
       const state = await exchangeStep(
         q,
         people,
-        { type: 'answer', id, by: me, accept: true, picked: reply.pickedBookId, swapId, no: opening?.no ?? (await nextSwapNo()) },
+        { type: 'answer', id, by: me, accept: true, picked: reply.pickedBookId, swapId, no: await swapNoFor(opening) },
         now(),
       );
       const swap = state.swaps.find((s) => s.id === swapId);

@@ -5,7 +5,7 @@
  * and the races that only they run. Real accounts and their races are never touched at the pinned time.
  */
 import type { RaceId, ReaderId } from '@core/domain';
-import { and, eq, isNull, lte, or } from 'drizzle-orm';
+import { and, eq, isNull, like, lte, or } from 'drizzle-orm';
 
 import type { Db } from '../db/client';
 import { authUsers, raceReaders, races, readers } from '../db/schema';
@@ -14,13 +14,19 @@ import { settleRace } from '../rules/raceClose';
 import { DEMO_EMAIL } from '../services/demo';
 import { localDay } from '../services/zone';
 
-/** The demo world's readers: the shared demo account and the sample readers (no sign-in of their own). */
+/** The demo world's readers: the shared demo account, the Demo_Worlds' and the sample readers (no sign-in of their own). */
 export async function demoWorldReaders(db: Db): Promise<{ id: ReaderId; zone: string }[]> {
   const rows = await db
     .select({ id: readers.id, zone: readers.timeZone })
     .from(readers)
     .leftJoin(authUsers, eq(authUsers.id, readers.userId))
-    .where(and(isNull(readers.deletedAt), or(isNull(readers.userId), eq(authUsers.email, DEMO_EMAIL))));
+    .where(
+      and(
+        isNull(readers.deletedAt),
+        // the shared demo account, the Demo_Worlds' accounts (`corvid+{world}@`) and every sample reader
+        or(isNull(readers.userId), eq(authUsers.email, DEMO_EMAIL), like(authUsers.email, 'corvid+%@mail.example')),
+      ),
+    );
   return rows.map((r) => ({ id: r.id as ReaderId, zone: r.zone }));
 }
 

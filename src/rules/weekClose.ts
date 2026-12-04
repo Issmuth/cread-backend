@@ -38,10 +38,13 @@ export function weekOverMessage(rank: number, size: number): MessageParts {
 /** The order of a week's ranking: XP, then who got there first. */
 export const RANKING_ORDER = [desc(weeklyXp.xp), asc(weeklyXp.reachedAt), asc(weeklyXp.reader)] as const;
 
-/** Every reader ranked in the week ending `weekEnd`, in order; readers who asked to be deleted are left out. */
-export async function rankedWeek(q: Executor, weekEnd: number): Promise<{ reader: ReaderId; xp: number }[]> {
+/**
+ * Every reader ranked in the week ending `weekEnd`, in order, with their world (each world ranks on its
+ * own); readers who asked to be deleted are left out.
+ */
+export async function rankedWeek(q: Executor, weekEnd: number): Promise<{ reader: ReaderId; xp: number; world: string }[]> {
   return q
-    .select({ reader: weeklyXp.reader, xp: weeklyXp.xp })
+    .select({ reader: weeklyXp.reader, xp: weeklyXp.xp, world: readers.world })
     .from(weeklyXp)
     .innerJoin(readers, eq(readers.id, weeklyXp.reader))
     .where(and(eq(weeklyXp.weekEnd, weekEnd), gt(weeklyXp.xp, 0), isNull(readers.deletedAt)))
@@ -76,9 +79,14 @@ export async function closeWeek(q: Executor, weekEnd: number, now: number): Prom
   const [mine] = await q.insert(rankingWeeks).values({ weekEnd, closedAt: now }).onConflictDoNothing().returning();
   if (mine === undefined) return { members: [] };
   const ranked = await rankedWeek(q, weekEnd);
-  const size = ranked.length;
-  for (const [i, member] of ranked.entries()) {
-    const rank = i + 1;
+  // places and sizes within each world (a Demo_World ranks only its own readers)
+  const sizes = new Map<string, number>();
+  for (const m of ranked) sizes.set(m.world, (sizes.get(m.world) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  for (const member of ranked) {
+    const rank = (seen.get(member.world) ?? 0) + 1;
+    seen.set(member.world, rank);
+    const size = sizes.get(member.world) ?? rank;
     await q.insert(leagueResults).values({ reader: member.reader, weekEnd, rank, size }).onConflictDoNothing();
     await addInboxItem(q, {
       id: `inbox-league-week-${weekEnd}-${member.reader}`,

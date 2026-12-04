@@ -74,4 +74,6 @@ export const LIMITS = {
   reader: { limit: 300, windowMs: 60_000 },
   /** Every signed-out call from one address. */
   address: { limit: 60, windowMs: 60_000 },
+  /** Fresh Demo_Worlds opened from one address in an hour (each writes the whole demo). */
+  demoWorldAddress: { limit: 20, windowMs: 60 * 60_000 },
 } as const satisfies Record<string, RateLimit>;

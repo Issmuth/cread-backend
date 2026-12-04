@@ -35,7 +35,7 @@ import { addInboxItem } from '../db/queries/inbox';
 import { leagueView, weeklyRank } from '../db/queries/league';
 import { weekEndAfter } from '../rules/weekClose';
 import { LIST_CAPS } from '../db/queries/page';
-import { readerSummaries } from '../db/queries/readers';
+import { readerSummaries, worldOf } from '../db/queries/readers';
 import { readSettings } from '../db/queries/settings';
 import { blockedBetween, friendIds } from '../db/queries/social';
 import { loadStreakState, type Executor } from '../db/queries/streak';
@@ -401,6 +401,7 @@ export function friendService(ctx: ServiceContext): Repositories['friend'] {
           and(
             ne(readers.id, me),
             isNull(readers.deletedAt),
+            eq(readers.world, await worldOf(q, me)),
             sql`${readers.nameLower} like ${`%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`}`,
           ),
         )
