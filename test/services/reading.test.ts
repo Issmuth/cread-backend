@@ -146,7 +146,7 @@ describe('page turns (Requirements 12.2, 12.3)', () => {
 describe('the reader’s place and day (Requirements 12.1, 12.4)', () => {
   it('saves the position and lists the states', async () => {
     await call('savePosition', ['oz', 1234]);
-    expect(await call('listStates', [])).toEqual([{ bookId: 'oz', furthestPage: 0, positionOffset: 1234 }]);
+    expect(await call('listStates', [])).toEqual([{ bookId: 'oz', furthestPage: 0, positionOffset: 1234, lastTurnAt: expect.any(Number) }]);
     expect((await api.rpc('reading', 'savePosition', ['oz', -1], { token })).status).toBe(400);
   });
 
@@ -162,6 +162,15 @@ describe('the reader’s place and day (Requirements 12.1, 12.4)', () => {
       xpEarned: 16,
       readingPace: 1.5,
     });
+  });
+
+  it('makes a book on Reading the current book once it is opened, before a page counts (user, 4 Dec)', async () => {
+    await api.rpc('shelf', 'addToReading', ['oz'], { token });
+    expect((await call<{ currentBookId: string | null }>('todaySummary', [])).currentBookId).toBeNull();
+    await call('savePosition', ['oz', 0]);
+    const today = await call<{ currentBookId: string | null; pagesRead: number }>('todaySummary', []);
+    expect(today.currentBookId).toBe('oz');
+    expect(today.pagesRead).toBe(0);
   });
 
   it('serves today’s part from where the day began, the daily goal long', async () => {

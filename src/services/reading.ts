@@ -190,11 +190,16 @@ export function readingService(ctx: ServiceContext): Repositories['reading'] {
       const me = requireReader(ctx);
       await requireBook(q, bookId);
       if (!Number.isInteger(positionOffset) || positionOffset < 0) throw new RepoError('invalid_input', 'The position is not valid');
+      const now = ctx.clock.now();
       await ensureReadingState(q, me, bookId);
+      // opening a book (or moving in it) makes it the current book at once, before a page counts
+      // (user, 4 Dec): it is the latest book touched, first on Reading. No event: the phone that saved
+      // it refetches its own Today, and a position save comes with every screen turned.
       await q
         .update(readingStates)
-        .set({ positionOffset })
+        .set({ positionOffset, lastTurnAt: now })
         .where(and(eq(readingStates.reader, me), eq(readingStates.bookId, bookId)));
+      await moveToFrontOfReading(q, me, bookId, now);
       return toState(await stateRow(q, me, bookId), bookId);
     },
 

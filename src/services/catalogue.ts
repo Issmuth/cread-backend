@@ -258,6 +258,12 @@ export function catalogueService(ctx: ServiceContext): Repositories['catalogue']
       return shortestFirst(rows.map((r) => indexCard(toCatalogueBook(r as BookRow))));
     },
 
+    async listAll(): Promise<CatalogueBook[]> {
+      // every book, oldest published first: the "All books" shelf searches and sorts it on the phone
+      const rows = await bookQuery(q).orderBy(asc(books.year), asc(books.title), asc(books.id)).limit(LIST_CAPS.catalogue);
+      return rows.map((r) => toCatalogueBook(r as BookRow));
+    },
+
     async bestMatch(query: string): Promise<CatalogueBook | null> {
       const folded = fold(query);
       if (folded === '') return null;

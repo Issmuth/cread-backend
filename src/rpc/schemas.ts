@@ -77,6 +77,7 @@ export const SCHEMAS = {
     drawer: z.tuple([drawerId, contentVariant]),
     search: z.tuple([query]),
     bestMatch: z.tuple([query]),
+    listAll: z.tuple([]),
   },
   shelf: {
     getLibrary: z.tuple([contentVariant]),

@@ -9,6 +9,8 @@ export const LIST_CAPS = {
   feed: 50,
   /** Index cards of a catalogue search. */
   search: 50,
+  /** Books of the whole catalogue ("All books"). */
+  catalogue: 2000,
   /** Readers of a reader search. */
   readerSearch: 30,
   /** Notes of one book visible to a reader. */
